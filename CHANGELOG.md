@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [2.0.4] - 2026-12-01
+
+### Changed
+
+- Upgraded the .NET SDK version to `11.0.0` in `global.json` and CI workflows.
+- Migrated NuGet.org release workflow to Trusted Publishing (OIDC) and Staged Publishing (`dotnet package stage push`).
+
 ## [2.0.3] - 2026-06-19
 
 - **Esolang.Processor.Abstractions**: add InputLineEvent and InputStringEvent, OutputLineEvent, OutputStringEvent to IOEvent.
@@ -65,7 +72,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.3...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.4...HEAD
+[2.0.4]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.4
 [2.0.3]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.3
 [2.0.2]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.2
 [2.0.1]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.1
