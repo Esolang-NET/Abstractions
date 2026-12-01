@@ -14,9 +14,10 @@ on:
 permissions:
   contents: write
   packages: write
+  id-token: write
 
 env:
-  DOTNET_VERSION: '10.0.x'
+  DOTNET_VERSION: '11.0.x'
 
 jobs:
   publish:
@@ -43,16 +44,18 @@ jobs:
           dotnet pack Interpreter.Abstractions/Esolang.Interpreter.Abstractions.csproj -c Release -o artifacts/nuget
           dotnet pack Processor.Abstractions/Esolang.Processor.Abstractions.csproj -c Release -o artifacts/nuget
           dotnet pack Processor.Extensions.IO/Esolang.Processor.Extensions.IO.csproj -c Release -o artifacts/nuget
-      - name: Publish to NuGet.org
+      - name: NuGet login
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Stage packages to NuGet.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ -z "${NUGET_API_KEY:-}" ]; then
-            echo "NUGET_API_KEY secret is not configured."
-            exit 1
-          fi
+          tag="${{ github.event.inputs.tag || github.ref_name }}"
           shopt -s nullglob
           for pkg in artifacts/nuget/*.nupkg; do
             case "$pkg" in
@@ -60,16 +63,10 @@ jobs:
                 continue
                 ;;
             esac
-            dotnet nuget push "$pkg" \
+            dotnet package stage push "$pkg" \
               --api-key "$NUGET_API_KEY" \
               --source https://api.nuget.org/v3/index.json \
-              --skip-duplicate
-          done
-          for symbol_pkg in artifacts/nuget/*.snupkg; do
-            dotnet nuget push "$symbol_pkg" \
-              --api-key "$NUGET_API_KEY" \
-              --source https://api.nuget.org/v3/index.json \
-              --skip-duplicate
+              --group "abstractions-${tag}"
           done
       - name: Publish to GitHub Packages
         env:
