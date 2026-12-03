@@ -6,6 +6,16 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [2.0.5] - 2026-12-03
+
+### Added
+
+- Added SLSA build provenance attestations (`actions/attest-build-provenance`) for `.nupkg` and `.snupkg` artifacts in the release workflow.
+
+### Changed
+
+- Enabled `ContinuousIntegrationBuild=true` during release builds and packing for reproducible builds.
+
 ## [2.0.4] - 2026-12-01
 
 ### Changed
@@ -72,7 +82,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.4...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.5...HEAD
+[2.0.5]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.5
 [2.0.4]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.4
 [2.0.3]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.3
 [2.0.2]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.2
