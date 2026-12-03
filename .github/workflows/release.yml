@@ -15,6 +15,7 @@ permissions:
   contents: write
   packages: write
   id-token: write
+  attestations: write
 
 env:
   DOTNET_VERSION: '11.0.x'
@@ -35,15 +36,21 @@ jobs:
       - name: Restore
         run: dotnet restore
       - name: Build
-        run: dotnet build --configuration Release --no-restore
+        run: dotnet build --configuration Release --no-restore -p:ContinuousIntegrationBuild=true
       - name: Test
         run: dotnet test --configuration Release --no-build --verbosity normal
       - name: Pack
         run: |
-          dotnet pack Generator.Abstractions/Esolang.Generator.Abstractions.csproj -c Release -o artifacts/nuget
-          dotnet pack Interpreter.Abstractions/Esolang.Interpreter.Abstractions.csproj -c Release -o artifacts/nuget
-          dotnet pack Processor.Abstractions/Esolang.Processor.Abstractions.csproj -c Release -o artifacts/nuget
-          dotnet pack Processor.Extensions.IO/Esolang.Processor.Extensions.IO.csproj -c Release -o artifacts/nuget
+          dotnet pack Generator.Abstractions/Esolang.Generator.Abstractions.csproj -c Release -o artifacts/nuget -p:ContinuousIntegrationBuild=true
+          dotnet pack Interpreter.Abstractions/Esolang.Interpreter.Abstractions.csproj -c Release -o artifacts/nuget -p:ContinuousIntegrationBuild=true
+          dotnet pack Processor.Abstractions/Esolang.Processor.Abstractions.csproj -c Release -o artifacts/nuget -p:ContinuousIntegrationBuild=true
+          dotnet pack Processor.Extensions.IO/Esolang.Processor.Extensions.IO.csproj -c Release -o artifacts/nuget -p:ContinuousIntegrationBuild=true
+      - name: Attest Build Provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            artifacts/nuget/*.nupkg
+            artifacts/nuget/*.snupkg
       - name: NuGet login
         id: nuget-login
         uses: NuGet/login@v1
