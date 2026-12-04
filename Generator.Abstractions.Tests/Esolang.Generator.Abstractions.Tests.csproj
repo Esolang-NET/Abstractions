@@ -13,10 +13,10 @@
     <PackageReference Include="Basic.Reference.Assemblies.Net472" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
-    <PackageReference Include="System.IO.Pipelines" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="System.IO.Pipelines" />
     <PackageReference Include="System.Threading.Tasks.Extensions" />
     <PackageReference Include="System.Linq.AsyncEnumerable" />
   </ItemGroup>

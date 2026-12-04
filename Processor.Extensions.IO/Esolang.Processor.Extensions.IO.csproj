@@ -20,7 +20,7 @@
     <ProjectReference Include="..\Processor.Abstractions\Esolang.Processor.Abstractions.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
+  <ItemGroup Condition="!$([MSBuild]::IsTargetFrameworkCompatible('$(TargetFramework)', 'net10.0'))">
     <PackageReference Include="System.IO.Pipelines" />
   </ItemGroup>
 
