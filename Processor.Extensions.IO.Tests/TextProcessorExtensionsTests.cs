@@ -48,6 +48,19 @@ public class TextProcessorExtensionsTests
 
     [Test]
     [Timeout(2000)]
+    public async Task RunToEndAsync_HandlesOutputStringAndOutputLineEvents(CancellationToken CancellationToken)
+    {
+        var processor = new MockEventProcessor([OutputString("Hello, "), OutputLine("World!"), End(0)]);
+        using var output = new StringWriter();
+
+        var exitCode = await TextProcessorExtensions.RunToEndAsync(processor, null, output, CancellationToken);
+
+        await Assert.That(output.ToString()).IsEqualTo($"Hello, World!{Environment.NewLine}");
+        await Assert.That(exitCode).IsEqualTo(0);
+    }
+
+    [Test]
+    [Timeout(2000)]
     public async Task RunToEndAsync_HandlesInputCharEvent(CancellationToken CancellationToken)
     {
         var capturedChar = ' ';
@@ -60,6 +73,22 @@ public class TextProcessorExtensionsTests
         await TextProcessorExtensions.RunToEndAsync(processor, input, null, CancellationToken);
 
         await Assert.That(capturedChar).IsEqualTo('X');
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_HandlesInputCharEventAtEof_DoesNotWriteGarbage(CancellationToken CancellationToken)
+    {
+        var called = false;
+        var processor = new MockEventProcessor([
+            InputChar(_ => called = true),
+            End(0)
+        ]);
+        using var input = new StringReader(string.Empty);
+
+        await TextProcessorExtensions.RunToEndAsync(processor, input, null, CancellationToken);
+
+        await Assert.That(called).IsFalse();
     }
 
     [Test]
@@ -80,12 +109,21 @@ public class TextProcessorExtensionsTests
 
     [Test]
     [Timeout(2000)]
-    public async Task RunToEnd_HandlesEndEvent(CancellationToken CancellationToken)
+    public async Task RunToEndAsync_HandlesInputLineAndInputStringEvents(CancellationToken CancellationToken)
     {
-        var processor = new MockEventProcessor([End(88)]);
-#pragma warning disable CS0618
-        var exitCode = TextProcessorExtensions.RunToEnd(processor, null, null, CancellationToken);
-#pragma warning restore CS0618
+        string? capturedLine = null;
+        string? capturedString = null;
+        var processor = new MockEventProcessor([
+            InputLine(s => capturedLine = s),
+            InputString(s => capturedString = s),
+            End(88)
+        ]);
+        using var input = new StringReader("first\nsecond\n");
+
+        var exitCode = await TextProcessorExtensions.RunToEndAsync(processor, input, null, CancellationToken);
+
+        await Assert.That(capturedLine).IsEqualTo("first");
+        await Assert.That(capturedString).IsEqualTo("second");
         await Assert.That(exitCode).IsEqualTo(88);
     }
 }

@@ -30,72 +30,94 @@ public static class PipeProcessorExtensions
             switch (ev)
             {
                 case InputCharEvent inputChar:
-#if NET7_0_OR_GREATER
-                    ArgumentNullException.ThrowIfNull(input, nameof(input));
-#else
-                    if (input == null)
-                        throw new ArgumentNullException(nameof(input));
-#endif
-                    var result = await input.ReadAtLeastAsync(1, cancellationToken);
-                    var buffer = ArrayPool<byte>.Shared.Rent(1);
-                    try
                     {
-#if NETSTANDARD2_1_OR_GREATER
-                        result.Buffer.Slice(0, 1).CopyTo(buffer.AsSpan());
+                        var reader = EnsureNotNull(input, nameof(input));
+                        var result = await reader.ReadAtLeastAsync(1, cancellationToken).ConfigureAwait(false);
+                        if (result.Buffer.Length >= 1)
+                        {
+                            var buffer = ArrayPool<byte>.Shared.Rent(1);
+                            try
+                            {
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_1_OR_GREATER
+                                result.Buffer.Slice(0, 1).CopyTo(buffer.AsSpan(0, 1));
 #else
-                        result.Buffer.Slice(0, 1).ToArray().CopyTo(buffer, 0);
+                                result.Buffer.Slice(0, 1).ToArray().CopyTo(buffer, 0);
 #endif
-                        input.AdvanceTo(result.Buffer.GetPosition(1));
-                        inputChar.Write((char)buffer[0]);
-                    }
-                    finally
-                    {
-                        ArrayPool<byte>.Shared.Return(buffer);
+                                reader.AdvanceTo(result.Buffer.GetPosition(1));
+                                inputChar.Write((char)buffer[0]);
+                            }
+                            finally
+                            {
+                                ArrayPool<byte>.Shared.Return(buffer);
+                            }
+                        }
+                        else
+                        {
+                            reader.AdvanceTo(result.Buffer.End);
+                        }
                     }
                     break;
                 case InputIntEvent inputInt:
-#if NET7_0_OR_GREATER
-                    ArgumentNullException.ThrowIfNull(input, nameof(input));
-#else
-                    if (input == null)
-                        throw new ArgumentNullException(nameof(input));
-#endif
-                    var result2 = await input.ReadAtLeastAsync(1, cancellationToken);
-                    var buffer2 = ArrayPool<byte>.Shared.Rent(1);
-                    try
                     {
-#if NETSTANDARD2_1_OR_GREATER
-                        result2.Buffer.Slice(0, 4).CopyTo(buffer2.AsSpan());
+                        var reader = EnsureNotNull(input, nameof(input));
+                        var result = await reader.ReadAtLeastAsync(4, cancellationToken).ConfigureAwait(false);
+                        if (result.Buffer.Length >= 4)
+                        {
+                            var buffer = ArrayPool<byte>.Shared.Rent(4);
+                            try
+                            {
+#if NETSTANDARD2_1_OR_GREATER || NETCOREAPP2_1_OR_GREATER
+                                result.Buffer.Slice(0, 4).CopyTo(buffer.AsSpan(0, 4));
 #else
-                        result2.Buffer.Slice(0, 4).ToArray().CopyTo(buffer2, 0);
+                                result.Buffer.Slice(0, 4).ToArray().CopyTo(buffer, 0);
 #endif
-                        input.AdvanceTo(result2.Buffer.GetPosition(4));
-                        inputInt.Write(BitConverter.ToInt32(buffer2, 0));
+                                reader.AdvanceTo(result.Buffer.GetPosition(4));
+                                inputInt.Write(BitConverter.ToInt32(buffer, 0));
+                            }
+                            finally
+                            {
+                                ArrayPool<byte>.Shared.Return(buffer);
+                            }
+                        }
+                        else
+                        {
+                            reader.AdvanceTo(result.Buffer.End);
+                        }
                     }
-                    finally
-                    {
-                        ArrayPool<byte>.Shared.Return(buffer2);
-                    }
+                    break;
+                case InputLineEvent inputLine:
+                    inputLine.Write(await ReadLineAsync(EnsureNotNull(input, nameof(input)), cancellationToken).ConfigureAwait(false));
+                    break;
+                case InputStringEvent inputString:
+                    inputString.Write(await ReadLineAsync(EnsureNotNull(input, nameof(input)), cancellationToken).ConfigureAwait(false));
                     break;
                 case OutputCharEvent outputChar:
-#if NET7_0_OR_GREATER
-                    ArgumentNullException.ThrowIfNull(output, nameof(output));
-#else
-                    if (output == null)
-                        throw new ArgumentNullException(nameof(output));
-#endif
-                    output.Write(Encoding.UTF8.GetBytes([outputChar.Output]));
-                    await output.FlushAsync(cancellationToken);
+                    {
+                        var writer = EnsureNotNull(output, nameof(output));
+                        writer.Write(Encoding.UTF8.GetBytes([outputChar.Output]));
+                        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
                     break;
                 case OutputIntEvent outputInt:
-#if NET7_0_OR_GREATER
-                    ArgumentNullException.ThrowIfNull(output, nameof(output));
-#else
-                    if (output == null)
-                        throw new ArgumentNullException(nameof(output));
-#endif
-                    output.Write(Encoding.UTF8.GetBytes(outputInt.Output.ToString()));
-                    await output.FlushAsync(cancellationToken);
+                    {
+                        var writer = EnsureNotNull(output, nameof(output));
+                        writer.Write(Encoding.UTF8.GetBytes(outputInt.Output.ToString()));
+                        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    break;
+                case OutputStringEvent outputString:
+                    {
+                        var writer = EnsureNotNull(output, nameof(output));
+                        writer.Write(Encoding.UTF8.GetBytes(outputString.Output));
+                        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    break;
+                case OutputLineEvent outputLine:
+                    {
+                        var writer = EnsureNotNull(output, nameof(output));
+                        writer.Write(Encoding.UTF8.GetBytes(outputLine.Output + Environment.NewLine));
+                        await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
+                    }
                     break;
                 case EndEvent end:
                     return end.ExitCode;
@@ -104,24 +126,43 @@ public static class PipeProcessorExtensions
         return 0;
     }
 
-    /// <summary>
-    /// Executes the processor synchronously until it reaches an <see cref="EndEvent"/>.
-    /// </summary>
-    /// <param name="processor">The event processor.</param>
-    /// <param name="input">The input pipe reader.</param>
-    /// <param name="output">The output pipe writer.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The exit code.</returns>
-    [Obsolete($"Use {nameof(RunToEndAsync)} instead.")]
-    public static int RunToEnd(
-        this IEventProcessor processor,
-        PipeReader? input = null,
-        PipeWriter? output = null,
-        CancellationToken cancellationToken = default)
+    static T EnsureNotNull<T>(T? value, string paramName) where T : class
+        => value ?? throw new ArgumentNullException(paramName);
+
+    static async ValueTask<string> ReadLineAsync(PipeReader input, CancellationToken cancellationToken)
     {
-        var result = RunToEndAsync(processor, input, output, cancellationToken);
-        if (result.IsCompleted)
-            return result.GetAwaiter().GetResult();
-        return result.AsTask().GetAwaiter().GetResult();
+        while (true)
+        {
+            var result = await input.ReadAsync(cancellationToken).ConfigureAwait(false);
+            var buffer = result.Buffer;
+            var newlinePos = buffer.PositionOf((byte)'\n');
+            if (newlinePos is { } pos)
+            {
+                var lineSlice = buffer.Slice(0, pos);
+                var bytes = lineSlice.ToArray();
+#if NETSTANDARD2_0
+                var length = bytes.Length > 0 && bytes[bytes.Length - 1] == (byte)'\r'
+                    ? bytes.Length - 1
+                    : bytes.Length;
+#else
+                var length = bytes.Length > 0 && bytes[^1] == (byte)'\r'
+                    ? bytes.Length - 1
+                    : bytes.Length;
+#endif
+                var line = Encoding.UTF8.GetString(bytes, 0, length);
+                input.AdvanceTo(buffer.GetPosition(1, pos));
+                return line;
+            }
+
+            if (result.IsCompleted)
+            {
+                var bytes = buffer.ToArray();
+                var line = Encoding.UTF8.GetString(bytes, 0, bytes.Length);
+                input.AdvanceTo(buffer.End);
+                return line;
+            }
+
+            input.AdvanceTo(buffer.Start, buffer.End);
+        }
     }
 }
