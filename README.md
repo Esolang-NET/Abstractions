@@ -30,19 +30,19 @@ dotnet add package Esolang.Processor.Extensions.IO
 
 | Project | NuGet | Summary |
 | --- | --- | --- |
-| [Esolang.Generator.Abstractions](./Generator.Abstractions/README.md) | [![NuGet: Esolang.Generator.Abstractions](https://img.shields.io/nuget/v/Esolang.Generator.Abstractions?logo=nuget&label=2.0.0)](https://www.nuget.org/packages/Esolang.Generator.Abstractions/) | Code generator and Roslyn binder abstractions. |
-| [Esolang.Interpreter.Abstractions](./Interpreter.Abstractions/README.md) | [![NuGet: Esolang.Interpreter.Abstractions](https://img.shields.io/nuget/v/Esolang.Interpreter.Abstractions?logo=nuget&label=2.0.0)](https://www.nuget.org/packages/Esolang.Interpreter.Abstractions/) | Base abstractions for interpreters. |
-| [Esolang.Processor.Abstractions](./Processor.Abstractions/README.md) | [![NuGet: Esolang.Processor.Abstractions](https://img.shields.io/nuget/v/Esolang.Processor.Abstractions?logo=nuget&label=2.0.0)](https://www.nuget.org/packages/Esolang.Processor.Abstractions/) | Core processor and I/O event abstractions. |
-| [Esolang.Processor.Extensions.IO](./Processor.Extensions.IO/README.md) | [![NuGet: Esolang.Processor.Extensions.IO](https://img.shields.io/nuget/v/Esolang.Processor.Extensions.IO?logo=nuget&label=2.0.0)](https://www.nuget.org/packages/Esolang.Processor.Extensions.IO/) | I/O extensions for event processors. |
+| [Esolang.Generator.Abstractions](./Generator.Abstractions/README.md) | [![NuGet: Esolang.Generator.Abstractions](https://img.shields.io/nuget/v/Esolang.Generator.Abstractions?logo=nuget)](https://www.nuget.org/packages/Esolang.Generator.Abstractions/) | Code generator and Roslyn binder abstractions. |
+| [Esolang.Interpreter.Abstractions](./Interpreter.Abstractions/README.md) | [![NuGet: Esolang.Interpreter.Abstractions](https://img.shields.io/nuget/v/Esolang.Interpreter.Abstractions?logo=nuget)](https://www.nuget.org/packages/Esolang.Interpreter.Abstractions/) | Base abstractions for interpreters. |
+| [Esolang.Processor.Abstractions](./Processor.Abstractions/README.md) | [![NuGet: Esolang.Processor.Abstractions](https://img.shields.io/nuget/v/Esolang.Processor.Abstractions?logo=nuget)](https://www.nuget.org/packages/Esolang.Processor.Abstractions/) | Core processor and I/O event abstractions. |
+| [Esolang.Processor.Extensions.IO](./Processor.Extensions.IO/README.md) | [![NuGet: Esolang.Processor.Extensions.IO](https://img.shields.io/nuget/v/Esolang.Processor.Extensions.IO?logo=nuget)](https://www.nuget.org/packages/Esolang.Processor.Extensions.IO/) | I/O extensions for event processors. |
 
 ## Framework Support
 
 | Project | Target frameworks |
 | --- | --- |
 | Esolang.Generator.Abstractions | netstandard2.0, netstandard2.1 |
-| Esolang.Interpreter.Abstractions | net10.0 |
-| Esolang.Processor.Abstractions | netstandard2.0, netstandard2.1 |
-| Esolang.Processor.Extensions.IO | netstandard2.0, netstandard2.1 |
+| Esolang.Interpreter.Abstractions | net10.0, net11.0 |
+| Esolang.Processor.Abstractions | netstandard2.0, netstandard2.1, net10.0, net11.0 |
+| Esolang.Processor.Extensions.IO | netstandard2.0, netstandard2.1, net10.0, net11.0 |
 
 ## Changelog
 

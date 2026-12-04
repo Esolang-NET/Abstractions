@@ -9,7 +9,6 @@ namespace Esolang.Processor.Tests;
 
 public class PipeProcessorExtensionsTests
 {
-
     class MockEventProcessor(List<IOEvent> events) : IEventProcessor
     {
         public async IAsyncEnumerable<IOEvent> RunAsyncEnumerable([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -77,6 +76,30 @@ public class PipeProcessorExtensionsTests
 
     [Test]
     [Timeout(Constants.Timeout)]
+    public async Task RunToEndAsync_HandlesOutputStringAndOutputLineEvents(CancellationToken CancellationToken)
+    {
+        var processor = new MockEventProcessor([OutputString("Hi "), OutputLine("Pipe"), End(0)]);
+        var pipe = new Pipe();
+
+        var exitCode = await PipeProcessorExtensions.RunToEndAsync(processor, null, pipe.Writer, CancellationToken);
+        pipe.Writer.Complete();
+
+        var sb = new StringBuilder();
+        while (true)
+        {
+            var result = await pipe.Reader.ReadAsync(CancellationToken);
+            sb.Append(Encoding.UTF8.GetString(result.Buffer.ToArray()));
+            pipe.Reader.AdvanceTo(result.Buffer.End);
+            if (result.IsCompleted)
+                break;
+        }
+
+        await Assert.That(sb.ToString()).IsEqualTo($"Hi Pipe{Environment.NewLine}");
+        await Assert.That(exitCode).IsEqualTo(0);
+    }
+
+    [Test]
+    [Timeout(Constants.Timeout)]
     public async Task RunToEndAsync_HandlesInputCharEvent(CancellationToken CancellationToken)
     {
         var capturedChar = ' ';
@@ -115,12 +138,24 @@ public class PipeProcessorExtensionsTests
 
     [Test]
     [Timeout(Constants.Timeout)]
-    public async Task RunToEnd_HandlesEndEvent(CancellationToken CancellationToken)
+    public async Task RunToEndAsync_HandlesInputLineAndInputStringEvents(CancellationToken CancellationToken)
     {
-        var processor = new MockEventProcessor([End(99)]);
-#pragma warning disable CS0618 // 型またはメンバーが旧型式です
-        var exitCode = PipeProcessorExtensions.RunToEnd(processor, null, null, CancellationToken);
-#pragma warning restore CS0618 // 型またはメンバーが旧型式です
+        string? capturedLine = null;
+        string? capturedString = null;
+        var processor = new MockEventProcessor([
+            InputLine(s => capturedLine = s),
+            InputString(s => capturedString = s),
+            End(99)
+        ]);
+
+        var pipe = new Pipe();
+        await pipe.Writer.WriteAsync(Encoding.UTF8.GetBytes("alpha\r\nbeta"), CancellationToken);
+        pipe.Writer.Complete();
+
+        var exitCode = await PipeProcessorExtensions.RunToEndAsync(processor, pipe.Reader, null, CancellationToken);
+
+        await Assert.That(capturedLine).IsEqualTo("alpha");
+        await Assert.That(capturedString).IsEqualTo("beta");
         await Assert.That(exitCode).IsEqualTo(99);
     }
 

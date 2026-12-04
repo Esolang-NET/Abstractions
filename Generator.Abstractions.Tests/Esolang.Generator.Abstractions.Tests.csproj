@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net48;net9.0;net10.0</TargetFrameworks>
-    <TargetFrameworks Condition="'$(OS)' != 'Windows_NT'">net9.0;net10.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(OS)' == 'Windows_NT'">net48;net10.0;net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(OS)' != 'Windows_NT'">net10.0;net11.0</TargetFrameworks>
     <RootNamespace>Esolang.Generator.Tests</RootNamespace>
     <AssemblyName>Esolang.Generator.Abstractions.Tests</AssemblyName>
   </PropertyGroup>
@@ -13,10 +13,10 @@
     <PackageReference Include="Basic.Reference.Assemblies.Net472" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
-    <PackageReference Include="System.IO.Pipelines" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <PackageReference Include="System.IO.Pipelines" />
     <PackageReference Include="System.Threading.Tasks.Extensions" />
     <PackageReference Include="System.Linq.AsyncEnumerable" />
   </ItemGroup>

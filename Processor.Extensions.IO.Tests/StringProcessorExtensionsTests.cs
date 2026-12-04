@@ -25,28 +25,14 @@ public class StringProcessorExtensionsTests
         var processor = new MockEventProcessor([
             IOEvent.OutputChar('H'),
             IOEvent.OutputChar('i'),
+            IOEvent.OutputString(", "),
+            IOEvent.OutputLine("World!"),
             IOEvent.End(0)
         ]);
 
         var result = await StringProcessorExtensions.RunToStringAsync(processor, null, CancellationToken);
 
-        await Assert.That(result).IsEqualTo("Hi");
-    }
-
-    [Test]
-    [Timeout(2000)]
-    public async Task RunToString_ReturnsCorrectOutput(CancellationToken CancellationToken)
-    {
-        var processor = new MockEventProcessor([
-            IOEvent.OutputChar('A'),
-            IOEvent.OutputChar('B'),
-            IOEvent.End(0)
-        ]);
-
-#pragma warning disable CS0618
-        var result = StringProcessorExtensions.RunToString(processor, null, CancellationToken);
-#pragma warning restore CS0618
-        await Assert.That(result).IsEqualTo("AB");
+        await Assert.That(result).IsEqualTo($"Hi, World!{Environment.NewLine}");
     }
 
     [Test]

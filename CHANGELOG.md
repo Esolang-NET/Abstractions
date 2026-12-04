@@ -6,6 +6,25 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [3.0.0] - 2026-12-04
+
+### Added
+
+- Added `net11.0` target framework support to `Esolang.Interpreter.Abstractions`, `Esolang.Processor.Abstractions`, and `Esolang.Processor.Extensions.IO`.
+- Added handling for `InputLineEvent`, `InputStringEvent`, `OutputLineEvent`, and `OutputStringEvent` in `TextProcessorExtensions` and `PipeProcessorExtensions`.
+
+### Changed
+
+- Updated `LangVersion` to C# 15 (`15`) and bumped package version and assembly version to `3.0.0`.
+- Updated test target frameworks to `net10.0` and `net11.0` (plus `net48` on Windows where applicable), dropping EOL `net9.0`.
+- **Breaking Changes**: Removed obsolete synchronous `RunToEnd` and `RunToString` extension methods from `TextProcessorExtensions`, `PipeProcessorExtensions`, and `StringProcessorExtensions`.
+- CI: switched `dotnet.yml` to job-level path filtering with a `build-and-test` gate job targeting `main`, restricted `push` trigger to `main`, installed both .NET 10 and .NET 11 runtimes, and added PR concurrency cancellation.
+
+### Fixed
+
+- `PipeProcessorExtensions`: fixed `InputIntEvent` reading/renting 1 byte instead of 4 bytes before slicing 4 bytes.
+- `TextProcessorExtensions`: avoided writing uninitialized buffer characters on EOF in `InputCharEvent` and eliminated duplicate `ToString()` allocation in `OutputIntEvent`.
+
 ## [2.0.5] - 2026-12-03
 
 ### Added
@@ -82,7 +101,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.5...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.5...v3.0.0
 [2.0.5]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.5
 [2.0.4]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.4
 [2.0.3]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.3

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
     <Description>Common abstraction interfaces for implementing esolang interpreters, facilitating integration with the unified processor model.</Description>
     <PackageId>Esolang.Interpreter.Abstractions</PackageId>
     <PackageReadmeFile>README.md</PackageReadmeFile>
