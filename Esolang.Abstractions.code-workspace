@@ -49,5 +49,10 @@
 			"Processor.Extensions.IO": true,
 			"Processor.Extensions.IO.Tests": true
 		}
+	},
+	"extensions": {
+		"recommendations": [
+			"ms-dotnettools.csharp"
+		]
 	}
 }
