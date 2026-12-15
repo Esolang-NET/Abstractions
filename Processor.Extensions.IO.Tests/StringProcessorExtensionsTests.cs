@@ -8,7 +8,7 @@ public class StringProcessorExtensionsTests
 {
     class MockEventProcessor(List<IOEvent> events) : IEventProcessor
     {
-        public async IAsyncEnumerable<IOEvent> RunAsyncEnumerable([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
+        public async IAsyncEnumerable<IOEvent> RunAsyncEnumerable(bool emitStepEvents = false, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken = default)
         {
             foreach (var ev in events)
             {

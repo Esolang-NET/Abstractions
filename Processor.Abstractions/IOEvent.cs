@@ -2,8 +2,8 @@ namespace Esolang.Processor;
 
 /// <summary>
 /// Represents an event in a processor's execution stream: an I/O event,
-/// the end of execution, or (when a processor is configured to emit
-/// them) a step boundary (<see cref="StepEvent"/>).
+/// the end of execution, or (when requested via
+/// <c>emitStepEvents</c>) a step boundary (<see cref="StepEvent"/>).
 /// </summary>
 public abstract class IOEvent
 {
@@ -202,9 +202,11 @@ public abstract class IOEvent
     /// boundary of the execution itself, so consumers can observe
     /// progress (and, for example, stop a run) at step granularity.
     /// What one step means is defined by each processor. Step events
-    /// are opt-in: a processor emits them only when configured to do
-    /// so, and consumers that do not care about them can ignore this
-    /// event type. A step event is emitted after the step completes,
+    /// are opt-in: a processor emits them only when the caller
+    /// passes <c>emitStepEvents: true</c> to
+    /// <see cref="IEventProcessor.RunAsyncEnumerable"/>, and
+    /// consumers that do not care about them can ignore this event
+    /// type. A step event is emitted after the step completes,
     /// so any I/O events produced by that step precede it in the
     /// stream, and <see cref="EndEvent"/> remains the last event of
     /// a completed run (a run that ends without executing any step
