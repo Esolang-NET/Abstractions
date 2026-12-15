@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.0.0-alpha.2] - 2026-12-15
+
+### Changed
+
+- **Breaking Changes**: Added an `emitStepEvents` parameter (default `false`) to `IEventProcessor.RunAsyncEnumerable`, placed before the `CancellationToken` parameter (`RunAsyncEnumerable(bool emitStepEvents = false, CancellationToken cancellationToken = default)`), so existing positional `RunAsyncEnumerable(cancellationToken)` calls must be updated to named or reordered arguments. Step events are now requested per enumeration by the caller instead of being configured on each processor; implementations must add the parameter, and existing compiled callers must be recompiled. When `true`, a `StepEvent` is emitted after each step completes, following that step's I/O events, with `EndEvent` remaining last and no step event for a step that does not complete.
+
 ## [4.0.0-alpha] - 2026-12-15
 
 ### Added
@@ -107,7 +113,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.2...HEAD
+[4.0.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha...v4.0.0-alpha.2
 [4.0.0-alpha]: https://github.com/Esolang-NET/Abstractions/compare/v3.0.0...v4.0.0-alpha
 [3.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.5...v3.0.0
 [2.0.5]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.5

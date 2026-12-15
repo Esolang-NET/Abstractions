@@ -23,7 +23,7 @@ public static class TextProcessorExtensions
         TextWriter? output = null,
         CancellationToken cancellationToken = default)
     {
-        await foreach (var ioEvent in processor.RunAsyncEnumerable(cancellationToken))
+        await foreach (var ioEvent in processor.RunAsyncEnumerable(cancellationToken: cancellationToken))
         {
             switch (ioEvent)
             {

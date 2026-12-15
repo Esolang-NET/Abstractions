@@ -18,7 +18,7 @@ public static class InterpreterExtensions
         this IEventProcessor processor,
         CancellationToken cancellationToken = default)
     {
-        await foreach (var ioEvent in processor.RunAsyncEnumerable(cancellationToken))
+        await foreach (var ioEvent in processor.RunAsyncEnumerable(cancellationToken: cancellationToken))
         {
             switch (ioEvent)
             {

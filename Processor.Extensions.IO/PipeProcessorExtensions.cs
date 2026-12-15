@@ -25,7 +25,7 @@ public static class PipeProcessorExtensions
         PipeWriter? output,
         CancellationToken cancellationToken = default)
     {
-        await foreach (var ev in processor.RunAsyncEnumerable(cancellationToken))
+        await foreach (var ev in processor.RunAsyncEnumerable(cancellationToken: cancellationToken))
         {
             switch (ev)
             {

@@ -36,7 +36,7 @@ public interface IEventProcessor : IProcessor
     /// <summary>
     /// Executes the processor and returns an asynchronous stream of I/O events.
     /// </summary>
-    IAsyncEnumerable<IOEvent> RunAsyncEnumerable(CancellationToken cancellationToken = default);
+    IAsyncEnumerable<IOEvent> RunAsyncEnumerable(bool emitStepEvents = false, CancellationToken cancellationToken = default);
 }
 ```
 
@@ -51,9 +51,9 @@ The `IEventProcessor` communicates with the outside world through a stream of `I
 | `OutputCharEvent` | Sends a single character to the output. | `IOEvent.OutputChar(char output)` |
 | `OutputIntEvent` | Sends a single integer to the output. | `IOEvent.OutputInt(int output)` |
 | `EndEvent` | Signals the end of execution and provides an exit code. | `IOEvent.End(int exitCode)` |
-| `StepEvent` | Marks the completion of one execution step (opt-in per processor). | `IOEvent.Step(long steps)` |
+| `StepEvent` | Marks the completion of one execution step (opt-in per run). | `IOEvent.Step(long steps)` |
 
-`StepEvent` is emitted only when a processor is configured to emit step events. It follows any I/O events produced by the step it marks, and its `Steps` property is the number of steps executed so far (1-based). What one step means is defined by each processor.
+`StepEvent` is emitted only when the caller passes `emitStepEvents: true` to `RunAsyncEnumerable`. It follows any I/O events produced by the step it marks, and its `Steps` property is the number of steps executed so far (1-based). What one step means is defined by each processor.
 
 ## Extension Methods
 
@@ -77,17 +77,19 @@ var result = await processor.RunToStringAsync(input: "your_input", cancellationT
 Implement `IEventProcessor` in your processor:
 
 ```csharp
+using System.Runtime.CompilerServices;
 using Esolang.Processor;
 
 public class MyEsolangProcessor : IEventProcessor
 {
     public MyProgram Program { get; }
 
-    public async IAsyncEnumerable<IOEvent> RunAsyncEnumerable(CancellationToken cancellationToken = default)
+    public async IAsyncEnumerable<IOEvent> RunAsyncEnumerable(bool emitStepEvents = false, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         // Implement the execution logic yielding IOEvents
         yield return IOEvent.OutputChar('H');
         yield return IOEvent.OutputChar('i');
+        if (emitStepEvents) yield return IOEvent.Step(1);
         yield return IOEvent.End(0);
     }
 }
