@@ -206,7 +206,14 @@ public abstract class IOEvent
     /// so, and consumers that do not care about them can ignore this
     /// event type. A step event is emitted after the step completes,
     /// so any I/O events produced by that step precede it in the
-    /// stream. This type deliberately carries no language-specific
+    /// stream, and <see cref="EndEvent"/> remains the last event of
+    /// a completed run (a run that ends without executing any step
+    /// emits no step event). A step that does not complete (for
+    /// example because a step limit, cancellation, or an exception
+    /// stopped the run) produces no step event. When a processor
+    /// emits step events, it emits one per completed step, so
+    /// <see cref="Steps"/> increases by one between consecutive
+    /// step events. This type deliberately carries no language-specific
     /// state; processors that want to expose state at step boundaries
     /// do so through their own context types.
     /// </remarks>
