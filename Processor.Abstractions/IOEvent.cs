@@ -1,7 +1,9 @@
 namespace Esolang.Processor;
 
 /// <summary>
-/// Represents an I/O event.
+/// Represents an event in a processor's execution stream: an I/O event,
+/// the end of execution, or (when a processor is configured to emit
+/// them) a step boundary (<see cref="StepEvent"/>).
 /// </summary>
 public abstract class IOEvent
 {
@@ -69,6 +71,13 @@ public abstract class IOEvent
     /// <param name="exitCode">The exit code.</param>
     /// <returns>An event indicating the end of execution.</returns>
     public static EndEvent End(int exitCode) => new(exitCode);
+
+    /// <summary>
+    /// Creates an event marking the completion of a step.
+    /// </summary>
+    /// <param name="steps">The number of steps executed so far, including the step that just completed (1-based).</param>
+    /// <returns>An event marking the completion of a step.</returns>
+    public static StepEvent Step(long steps) => new(steps);
 
     /// <summary>
     /// Represents an event requesting a character input.
@@ -181,6 +190,46 @@ public abstract class IOEvent
         /// The exit code.
         /// </summary>
         public int ExitCode { get; } = exitCode;
+    }
+
+    /// <summary>
+    /// Represents the completion of one execution step.
+    /// </summary>
+    /// <param name="steps">The number of steps executed so far, including the step that just completed (1-based).</param>
+    /// <remarks>
+    /// Unlike the I/O events, which mark only the moments a program
+    /// interacts with the outside world, a step event marks a step
+    /// boundary of the execution itself, so consumers can observe
+    /// progress (and, for example, stop a run) at step granularity.
+    /// What one step means is defined by each processor. Step events
+    /// are opt-in: a processor emits them only when configured to do
+    /// so, and consumers that do not care about them can ignore this
+    /// event type. A step event is emitted after the step completes,
+    /// so any I/O events produced by that step precede it in the
+    /// stream, and <see cref="EndEvent"/> remains the last event of
+    /// a completed run (a run that ends without executing any step
+    /// emits no step event). A step that does not complete (for
+    /// example because a step limit, cancellation, or an exception
+    /// stopped the run) produces no step event. When a processor
+    /// emits step events, it emits one per completed step, so
+    /// <see cref="Steps"/> increases by one between consecutive
+    /// step events. This type deliberately carries no language-specific
+    /// state; processors that want to expose state at step boundaries
+    /// do so through their own context types.
+    /// </remarks>
+    public sealed class StepEvent(long steps) : IOEvent
+    {
+        /// <summary>
+        /// The number of steps executed so far, including the step
+        /// that just completed (1-based).
+        /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// The step count is not positive.
+        /// </exception>
+        public long Steps { get; } = steps > 0
+            ? steps
+            : throw new ArgumentOutOfRangeException(
+                nameof(steps), steps, "Step count must be positive.");
     }
 
 }

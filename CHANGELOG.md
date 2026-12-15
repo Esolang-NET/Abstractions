@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.0.0-alpha] - 2026-12-15
+
+### Added
+
+- Added `IOEvent.StepEvent` (factory `IOEvent.Step(long steps)`): an opt-in event marking the completion of one execution step, carrying the number of steps executed so far. Processors emit it only when configured to do so; existing consumers can ignore it.
+
 ## [3.0.0] - 2026-12-04
 
 ### Added
@@ -101,7 +107,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha...HEAD
+[4.0.0-alpha]: https://github.com/Esolang-NET/Abstractions/compare/v3.0.0...v4.0.0-alpha
 [3.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.5...v3.0.0
 [2.0.5]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.5
 [2.0.4]: https://github.com/Esolang-NET/Abstractions/tree/v2.0.4
