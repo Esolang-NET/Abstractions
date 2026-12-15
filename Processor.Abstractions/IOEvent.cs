@@ -216,7 +216,13 @@ public abstract class IOEvent
         /// The number of steps executed so far, including the step
         /// that just completed (1-based).
         /// </summary>
-        public long Steps { get; } = steps;
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// The step count is not positive.
+        /// </exception>
+        public long Steps { get; } = steps > 0
+            ? steps
+            : throw new ArgumentOutOfRangeException(
+                nameof(steps), steps, "Step count must be positive.");
     }
 
 }
