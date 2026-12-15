@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Added `IOEvent.StepEvent` (factory `IOEvent.Step(long steps)`): an opt-in event marking the completion of one execution step, carrying the number of steps executed so far. Processors emit it only when configured to do so; existing consumers can ignore it.
+
 ## [3.0.0] - 2026-12-04
 
 ### Added

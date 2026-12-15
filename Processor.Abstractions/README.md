@@ -51,6 +51,9 @@ The `IEventProcessor` communicates with the outside world through a stream of `I
 | `OutputCharEvent` | Sends a single character to the output. | `IOEvent.OutputChar(char output)` |
 | `OutputIntEvent` | Sends a single integer to the output. | `IOEvent.OutputInt(int output)` |
 | `EndEvent` | Signals the end of execution and provides an exit code. | `IOEvent.End(int exitCode)` |
+| `StepEvent` | Marks the completion of one execution step (opt-in per processor). | `IOEvent.Step(long steps)` |
+
+`StepEvent` is emitted only when a processor is configured to emit step events. It follows any I/O events produced by the step it marks, and its `Steps` property is the number of steps executed so far (1-based). What one step means is defined by each processor.
 
 ## Extension Methods
 
