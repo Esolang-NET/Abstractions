@@ -126,4 +126,79 @@ public class TextProcessorExtensionsTests
         await Assert.That(capturedString).IsEqualTo("second");
         await Assert.That(exitCode).IsEqualTo(88);
     }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_WithoutEndEvent_ReturnsZeroAndIgnoresStepEvent(CancellationToken CancellationToken)
+    {
+        var processor = new MockEventProcessor([Step(1)]);
+
+        var exitCode = await TextProcessorExtensions.RunToEndAsync(processor, null, null, CancellationToken);
+
+        await Assert.That(exitCode).IsEqualTo(0);
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_EmptyOutputString_WritesNothing(CancellationToken CancellationToken)
+    {
+        var processor = new MockEventProcessor([OutputString(""), End(0)]);
+        using var output = new StringWriter();
+
+        var exitCode = await TextProcessorExtensions.RunToEndAsync(processor, null, output, CancellationToken);
+
+        await Assert.That(output.ToString()).IsEqualTo("");
+        await Assert.That(exitCode).IsEqualTo(0);
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_InputLineAndInputStringAtEof_WriteEmptyString(CancellationToken CancellationToken)
+    {
+        string? capturedLine = null;
+        string? capturedString = null;
+        var processor = new MockEventProcessor([
+            InputLine(s => capturedLine = s),
+            InputString(s => capturedString = s),
+            End(0)
+        ]);
+        using var input = new StringReader(string.Empty);
+
+        await TextProcessorExtensions.RunToEndAsync(processor, input, null, CancellationToken);
+
+        await Assert.That(capturedLine).IsEqualTo("");
+        await Assert.That(capturedString).IsEqualTo("");
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_InputIntWithInvalidText_DoesNotWrite(CancellationToken CancellationToken)
+    {
+        var called = false;
+        var processor = new MockEventProcessor([
+            InputInt(_ => called = true),
+            End(0)
+        ]);
+        using var input = new StringReader("abc");
+
+        await TextProcessorExtensions.RunToEndAsync(processor, input, null, CancellationToken);
+
+        await Assert.That(called).IsFalse();
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_ThrowsArgumentNullExceptionOnNullInput(CancellationToken CancellationToken)
+    {
+        var processor = new MockEventProcessor([InputChar(_ => { })]);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => TextProcessorExtensions.RunToEndAsync(processor, null, null, CancellationToken).AsTask());
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_ThrowsArgumentNullExceptionOnNullOutput(CancellationToken CancellationToken)
+    {
+        var processor = new MockEventProcessor([OutputChar('A')]);
+        await Assert.ThrowsAsync<ArgumentNullException>(() => TextProcessorExtensions.RunToEndAsync(processor, null, null, CancellationToken).AsTask());
+    }
 }

@@ -374,4 +374,156 @@ public class MethodSignatureBinderTests
         await Assert.That(binding.IsLoggerFromParameter).IsFalse();
         await Assert.That(binding.LoggerExpression).IsEqualTo("loggerField");
     }
+
+    [Test]
+    public async Task Bind_DuplicatePipeReaderInput_ReturnsInvalidBinding(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("using System.IO.Pipelines; class C { void M(PipeReader r1, PipeReader r2) {} }", "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsFalse();
+        await Assert.That(binding.Error!.Kind).IsEqualTo(BindingErrorKind.DuplicateInput);
+    }
+
+    [Test]
+    public async Task Bind_DuplicatePipeWriterOutput_ReturnsInvalidBinding(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("using System.IO.Pipelines; class C { void M(PipeWriter w1, PipeWriter w2) {} }", "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsFalse();
+        await Assert.That(binding.Error!.Kind).IsEqualTo(BindingErrorKind.DuplicateOutput);
+    }
+
+    [Test]
+    public async Task Bind_PipeWriterReturnOutputConflict_ReturnsInvalidBinding(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("using System.IO.Pipelines; class C { string M(PipeWriter w) => \"\"; }", "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsFalse();
+        await Assert.That(binding.Error!.Kind).IsEqualTo(BindingErrorKind.ReturnOutputConflict);
+    }
+
+    [Test]
+    public async Task Bind_DuplicateCancellationToken_ReturnsInvalidBinding(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("using System.Threading; class C { void M(CancellationToken ct1, CancellationToken ct2) {} }", "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsFalse();
+        await Assert.That(binding.Error!.Kind).IsEqualTo(BindingErrorKind.DuplicateCancellationToken);
+    }
+
+    [Test]
+    [Arguments("class C { int M() => 0; }", MethodReturnKind.Int32, MethodOutputKind.None)]
+    [Arguments("class C { string M() => \"\"; }", MethodReturnKind.String, MethodOutputKind.ReturnString)]
+    [Arguments("class C { string? M() => null; }", MethodReturnKind.NullableString, MethodOutputKind.ReturnString)]
+    [Arguments("using System.Threading.Tasks; class C { Task<string> M() => Task.FromResult(\"\"); }", MethodReturnKind.TaskString, MethodOutputKind.ReturnString)]
+    [Arguments("using System.Threading.Tasks; class C { Task<string?> M() => Task.FromResult<string?>(null); }", MethodReturnKind.TaskNullableString, MethodOutputKind.ReturnString)]
+    [Arguments("using System.Threading.Tasks; class C { ValueTask<string> M() => new(\"\"); }", MethodReturnKind.ValueTaskString, MethodOutputKind.ReturnString)]
+    [Arguments("using System.Threading.Tasks; class C { ValueTask<string?> M() => new((string?)null); }", MethodReturnKind.ValueTaskNullableString, MethodOutputKind.ReturnString)]
+    [Arguments("using System.Collections.Generic; class C { IEnumerable<byte> M() => []; }", MethodReturnKind.IEnumerableByte, MethodOutputKind.ReturnIEnumerable)]
+    [Arguments("using System.Collections.Generic; class C { IAsyncEnumerable<byte> M() => null!; }", MethodReturnKind.IAsyncEnumerableByte, MethodOutputKind.ReturnIAsyncEnumerable)]
+    public async Task Bind_ReturnKind_ReturnsValidBinding(string code, MethodReturnKind returnKind, MethodOutputKind outputKind, CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation(code, "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsTrue().Because($"binding: {binding}");
+        await Assert.That(binding.ReturnKind).IsEqualTo(returnKind).Because($"binding: {binding}");
+        await Assert.That(binding.OutputKind).IsEqualTo(outputKind).Because($"binding: {binding}");
+    }
+
+    [Test]
+    public async Task Bind_PrivateLoggerFieldInBaseClass_IsNotFound(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("""
+            using Microsoft.Extensions.Logging;
+            class B { ILogger _logger; }
+            class C : B { void M() {} }
+            """, "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsTrue();
+        await Assert.That(binding.LoggerExpression).IsNull();
+        await Assert.That(binding.IsLoggerFromParameter).IsFalse();
+    }
+
+    [Test]
+    public async Task Bind_NonLoggerFieldShadowsConstructorLoggerParameter_IsNotFound(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("""
+            using Microsoft.Extensions.Logging;
+            class C {
+                int logger;
+                C(ILogger logger) { }
+                void M() {}
+            }
+            """, "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsTrue();
+        await Assert.That(binding.LoggerExpression).IsNull();
+        await Assert.That(binding.IsLoggerFromParameter).IsFalse();
+    }
+
+    [Test]
+    public async Task Bind_NonLoggerConstructorParameter_LoggerIsNotFound(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("""
+            class C {
+                C(int value) { }
+                void M() {}
+            }
+            """, "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsTrue();
+        await Assert.That(binding.LoggerExpression).IsNull();
+        await Assert.That(binding.IsLoggerFromParameter).IsFalse();
+    }
+
+    [Test]
+    public async Task Bind_StaticMethodWithInstanceLoggerField_IsNotFound(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("""
+            using Microsoft.Extensions.Logging;
+            class C {
+                ILogger _logger;
+                static void M() {}
+            }
+            """, "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsTrue();
+        await Assert.That(binding.LoggerExpression).IsNull();
+    }
+
+    [Test]
+    public async Task Bind_StaticMethodWithStaticLoggerField_ReturnsValidBinding(CancellationToken CancellationToken)
+    {
+        var (method, compilation) = GetMethodAndCompilation("""
+            using Microsoft.Extensions.Logging;
+            class C {
+                static ILogger _logger;
+                static void M() {}
+            }
+            """, "M", CancellationToken);
+        var knownTypes = new KnownTypes(compilation);
+
+        var binding = MethodSignatureBinder.Bind(method, knownTypes);
+        await Assert.That(binding.IsValid).IsTrue();
+        await Assert.That(binding.LoggerExpression).IsEqualTo("_logger");
+        await Assert.That(binding.IsLoggerFromParameter).IsFalse();
+    }
 }
