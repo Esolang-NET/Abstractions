@@ -47,4 +47,37 @@ public class StringProcessorExtensionsTests
         await Assert.That(output.ToString()).IsEqualTo("A");
         await Assert.That(exitCode).IsEqualTo(0);
     }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToStringAsync_WithInput_PassesInputLine(CancellationToken CancellationToken)
+    {
+        string? capturedLine = null;
+        var processor = new MockEventProcessor([
+            IOEvent.InputLine(s => capturedLine = s),
+            IOEvent.OutputString("done"),
+            IOEvent.End(0)
+        ]);
+
+        var result = await StringProcessorExtensions.RunToStringAsync(processor, "hello", CancellationToken);
+
+        await Assert.That(capturedLine).IsEqualTo("hello");
+        await Assert.That(result).IsEqualTo("done");
+    }
+
+    [Test]
+    [Timeout(2000)]
+    public async Task RunToEndAsync_WithInputAndNoOutput_PassesInputLine(CancellationToken CancellationToken)
+    {
+        string? capturedLine = null;
+        var processor = new MockEventProcessor([
+            IOEvent.InputLine(s => capturedLine = s),
+            IOEvent.End(5)
+        ]);
+
+        var exitCode = await StringProcessorExtensions.RunToEndAsync(processor, "hello", null, CancellationToken);
+
+        await Assert.That(capturedLine).IsEqualTo("hello");
+        await Assert.That(exitCode).IsEqualTo(5);
+    }
 }
