@@ -47,11 +47,19 @@ def main():
                         help="assembly that must appear in the merged reports")
     args = parser.parse_args()
 
-    # (assembly, filename, line) -> [hits, branch_covered, branch_total]
+    # (assembly, class, filename, line) -> [hits, branch_covered, branch_total]
+    # Class name is part of the key so compiler-generated classes
+    # (lambdas, state machines) sharing a line with their enclosing
+    # method are not masked by the enclosing method's hits.
     lines = {}
     excluded = set()
     for path in args.reports:
-        root = ET.parse(path).getroot()
+        try:
+            root = ET.parse(path).getroot()
+        except (OSError, ET.ParseError) as error:
+            print(f"error: cannot read coverage report {path}: {error}",
+                  file=sys.stderr)
+            return 1
         for package in root.iter("package"):
             assembly = package.get("name")
             for cls in package.iter("class"):
@@ -84,7 +92,7 @@ def main():
                             print(f"error: unparsable condition-coverage "
                                   f"{condition!r} in {path}", file=sys.stderr)
                             return 1
-                    key = (assembly, filename, int(line.get("number")))
+                    key = (assembly, cls.get("name") or "", filename, int(line.get("number")))
                     existing = lines.get(key)
                     if existing is None:
                         lines[key] = [hits, branch_covered, branch_total]
@@ -103,7 +111,7 @@ def main():
 
     per_assembly = defaultdict(lambda: [0, 0, 0, 0])  # line cov/total, branch cov/total
     uncovered = defaultdict(list)
-    for (assembly, filename, number), (hits, bc, bt) in sorted(lines.items()):
+    for (assembly, _cls, filename, number), (hits, bc, bt) in sorted(lines.items()):
         stats = per_assembly[assembly]
         stats[1] += 1
         stats[2] += bc
