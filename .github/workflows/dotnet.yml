@@ -116,8 +116,7 @@ jobs:
       # Coverage is measured in Debug (implicit configuration) on
       # net11.0 and merged as a union over all test projects, because
       # no single test project covers every product assembly.
-      # Line coverage must stay at 100%; the branch threshold is a
-      # ratchet floor (95.80% when this gate was introduced).
+      # Line and branch coverage must both stay at 100%.
       - name: Test with coverage
         shell: bash
         run: |
@@ -142,7 +141,7 @@ jobs:
           python3 .github/scripts/check_coverage.py \
             --summary-markdown coverage/summary.md \
             --min-line 100 \
-            --min-branch 95 \
+            --min-branch 100 \
             --require-assembly Esolang.Generator.Abstractions \
             --require-assembly Esolang.Interpreter.Abstractions \
             --require-assembly Esolang.Processor.Abstractions \
