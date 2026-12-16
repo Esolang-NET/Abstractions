@@ -20,19 +20,6 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- Configuration is still empty when Directory.Build.props is evaluated for a
-       default (implicit Debug) build, so treat empty as Debug as well;
-       otherwise PathMap rewrites PDB source paths to /_/ in Debug and code
-       coverage collectors drop every product module. Release (including the
-       implicit Release of dotnet pack/publish) is unaffected. -->
-  <PropertyGroup Condition="'$(Configuration)' != '' and '$(Configuration)' != 'Debug'">
-    <Deterministic>true</Deterministic>
-    <DeterministicSourceRoot>/_/</DeterministicSourceRoot>
-    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)'))</RepoRoot>
-    <PathMap>$(RepoRoot)=$(DeterministicSourceRoot)</PathMap>
-    <EnableSourceLink>true</EnableSourceLink>
-  </PropertyGroup>
-
   <PropertyGroup>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
