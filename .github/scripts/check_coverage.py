@@ -45,6 +45,10 @@ def main():
     parser.add_argument("--require-assembly", action="append", default=[],
                         metavar="NAME",
                         help="assembly that must appear in the merged reports")
+    parser.add_argument("--summary-markdown", metavar="PATH",
+                        help="also write a Markdown coverage table to PATH "
+                             "(for $GITHUB_STEP_SUMMARY / PR comments); "
+                             "written even when a threshold fails")
     args = parser.parse_args()
 
     # (assembly, class, filename, line) -> [hits, branch_covered, branch_total]
@@ -164,6 +168,38 @@ def main():
         print(f"error: branch coverage {branch_pct:.2f}% is below {args.min_branch}%",
               file=sys.stderr)
         failed = True
+    if args.summary_markdown:
+        def cell(text):
+            return str(text).replace("|", "\\|").replace("\r", " ").replace("\n", " ")
+        rows = []
+        for assembly, stats in sorted(per_assembly.items()):
+            a_line = 100.0 * stats[0] / stats[1]
+            a_branch = 100.0 * stats[2] / stats[3] if stats[3] else 100.0
+            rows.append(
+                f"| {cell(assembly)} | {stats[0]}/{stats[1]} ({a_line:.2f}%) "
+                f"| {stats[2]}/{stats[3]} ({a_branch:.2f}%) |")
+        rows.append(
+            f"| **TOTAL (product)** | **{total[0]}/{total[1]} "
+            f"({line_pct:.2f}%)** | **{total[2]}/{total[3]} "
+            f"({branch_pct:.2f}%)** |")
+        table = "\n".join([
+            "## Coverage",
+            "",
+            "| Assembly | Line | Branch |",
+            "| --- | ---: | ---: |",
+            *rows,
+            "",
+            f"Thresholds: product line >= {args.min_line:g}%, "
+            f"branch >= {args.min_branch:g}%.",
+            "",
+        ])
+        try:
+            with open(args.summary_markdown, "w", encoding="utf-8") as fh:
+                fh.write(table)
+        except OSError as error:
+            print(f"error: cannot write summary {args.summary_markdown}: "
+                  f"{error}", file=sys.stderr)
+            failed = True
     return 1 if failed else 0
 
 
