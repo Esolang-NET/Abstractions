@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.0.0-alpha.4] - 2026-12-17
+
 ### Fixed
 
 - **Esolang.Processor.Abstractions**: `StateTokenBase58.Encode` no longer throws `IndexOutOfRangeException` for inputs past roughly 1.92 MB (about 2.62 million digits). The chunk power table now covers every int digit count, so encoding an envelope larger than the token length cap (for example an incompressible payload near `MaxPayloadLength`, which `StateTokenFormat.Encode` rejects only after encoding) completes and is rejected as documented instead of crashing. Existing tokens are unaffected.
@@ -123,7 +125,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.3...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.4...HEAD
+[4.0.0-alpha.4]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
 [4.0.0-alpha.3]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.2...v4.0.0-alpha.3
 [4.0.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha...v4.0.0-alpha.2
 [4.0.0-alpha]: https://github.com/Esolang-NET/Abstractions/compare/v3.0.0...v4.0.0-alpha
