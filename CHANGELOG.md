@@ -6,9 +6,13 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-18
+
+This release consolidates the 4.0.0-alpha through 4.0.0-alpha.4 prereleases; see those sections below for the step event, `emitStepEvents` breaking change, and shared state token base introduced since 3.0.0.
+
 ### Fixed
 
-- Documentation audit: corrected the Generator README binding-kind lists (`byte[]`/`StringBuilder` are not input/output kinds; `string` input and the return-string/enumerable output kinds were missing), added the four line/string `IOEvent` types missing from the Processor README event table, made the README code samples compile as written, documented runner end-of-input behavior and the pipe runner's byte-oriented integer/character handling, filled in missing XML documentation tags (including an empty summary in `BindingError`), and updated `GEMINI.md`'s coverage procedure to the `--results-directory` form the CI coverage job uses. The READMEs now state that they describe 4.0.0 (step events and the state token base are not in 3.0.0).
+- Documentation audit: corrected the Generator README binding-kind lists (`byte[]`/`StringBuilder` are not input/output kinds; `string` input and the return-string/enumerable output kinds were missing), added the four line/string `IOEvent` types missing from the Processor README event table, made the README code samples compile as written, documented runner end-of-input behavior and the pipe runner's byte-oriented integer/character handling, filled in missing XML documentation tags (including an empty summary in `BindingError`), and updated `GEMINI.md`'s coverage procedure to the `--results-directory` form the CI coverage job uses.
 
 ## [4.0.0-alpha.4] - 2026-12-17
 
@@ -129,7 +133,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.4...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0...HEAD
+[4.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.4...v4.0.0
 [4.0.0-alpha.4]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
 [4.0.0-alpha.3]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.2...v4.0.0-alpha.3
 [4.0.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha...v4.0.0-alpha.2
