@@ -95,10 +95,25 @@ public class MyEsolangProcessor : IEventProcessor
 }
 ```
 
+## State Tokens
+
+The shared base for the state tokens the per-language MCP `*_step` tools and CLIs issue to resume execution incrementally. Each `Esolang.*.Processor` defines only its own payload layout; the envelope and primitives live here so a token format change lands in one place.
+
+| Type | Purpose |
+| --- | --- |
+| `StateTokenLanguage` | Language tag stored in the envelope (Brainfuck = 1, Piet = 2, Funge = 3); available on every target framework |
+| `StateTokenFormat` | Envelope encode/decode: magic, version, language tag, compression/source flags, smallest-of none/Deflate/Brotli payload, CRC32, base58 (net10.0+) |
+| `StateTokenBase58` | Bitcoin-alphabet base58 encoding (net10.0+) |
+| `StateTokenPayloadWriter` / `StateTokenPayloadReader` | Payload primitives: LEB128 varint, zigzag, length-prefixed UTF-8 string / bytes (net10.0+) |
+| `StateTokenError` | Why decoding failed: malformed, version mismatch, language mismatch, or limit exceeded (net10.0+) |
+
+The codec is net10.0 and later only: netstandard2.0/2.1 have no Brotli, and a build that could not decode Brotli-compressed tokens would diverge from the shared format. The CRC32 detects corruption, not tampering, so decoded payloads must still be validated by the language processor.
+
 ## Target Framework
 
 - **netstandard2.0** — Compatible with .NET Framework 4.6.1+ and .NET Core 2.0+
 - **netstandard2.1** — Compatible with .NET Core 3.0+ and .NET 5+
+- **net10.0 / net11.0** — Additionally provides the state token codec above
 
 ## See Also
 
