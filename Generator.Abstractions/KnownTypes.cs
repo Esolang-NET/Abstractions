@@ -55,6 +55,7 @@ public readonly struct KnownTypes(Compilation compilation)
     /// <summary>Gets a value indicating whether the type is <c>string</c>.</summary>
     /// <param name="type">The type to check.</param>
     /// <param name="isNullable">Optional: Whether to check for nullability.</param>
+    /// <returns><see langword="true"/> when the type matches and, when <paramref name="isNullable"/> is specified, its annotation matches; otherwise <see langword="false"/>.</returns>
     public readonly bool IsString(ITypeSymbol? type, bool? isNullable = null)
     {
         if (type is not INamedTypeSymbol named || !SymbolEqualityComparer.Default.Equals(named, String)) return false;
@@ -64,13 +65,22 @@ public readonly struct KnownTypes(Compilation compilation)
     }
 
     /// <summary>Gets a value indicating whether the type is <c>byte</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsByte(ITypeSymbol? type) => EqualsType(type, Byte);
     /// <summary>Gets a value indicating whether the type is <c>int</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsInt32(ITypeSymbol? type) => EqualsType(type, Int32);
 
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.Task</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsTask(ITypeSymbol? type) => EqualsType(type, Task);
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.Task{TResult}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <param name="isNullable">Optional: Whether to check for nullability of the type argument.</param>
+    /// <returns><see langword="true"/> when the type matches and, when <paramref name="isNullable"/> is specified, the type argument's annotation matches; otherwise <see langword="false"/>.</returns>
     public readonly bool IsTaskT(ITypeSymbol? type, bool? isNullable = null)
     {
         if (type is not INamedTypeSymbol named || !EqualsDefinition(named, TaskT)) return false;
@@ -79,8 +89,13 @@ public readonly struct KnownTypes(Compilation compilation)
         return isNullable.Value ? annotation == NullableAnnotation.Annotated : annotation is NullableAnnotation.NotAnnotated or NullableAnnotation.None;
     }
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.ValueTask</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsValueTask(ITypeSymbol? type) => EqualsType(type, ValueTask);
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.ValueTask{TResult}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <param name="isNullable">Optional: Whether to check for nullability of the type argument.</param>
+    /// <returns><see langword="true"/> when the type matches and, when <paramref name="isNullable"/> is specified, the type argument's annotation matches; otherwise <see langword="false"/>.</returns>
     public readonly bool IsValueTaskT(ITypeSymbol? type, bool? isNullable = null)
     {
         if (type is not INamedTypeSymbol named || !EqualsDefinition(named, ValueTaskT)) return false;
@@ -89,37 +104,67 @@ public readonly struct KnownTypes(Compilation compilation)
         return isNullable.Value ? annotation == NullableAnnotation.Annotated : annotation is NullableAnnotation.NotAnnotated or NullableAnnotation.None;
     }
     /// <summary>Gets a value indicating whether the type is <c>System.Collections.Generic.IEnumerable{T}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsIEnumerableT(ITypeSymbol? type) => EqualsDefinition(type, IEnumerableT);
     /// <summary>Gets a value indicating whether the type is <c>System.Collections.Generic.IAsyncEnumerable{T}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsIAsyncEnumerableT(ITypeSymbol? type) => EqualsDefinition(type, IAsyncEnumerableT);
 
     /// <summary>Gets a value indicating whether the type is <c>System.IO.Pipelines.PipeReader</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsPipeReader(ITypeSymbol? type) => EqualsType(type, PipeReader);
     /// <summary>Gets a value indicating whether the type is <c>System.IO.Pipelines.PipeWriter</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsPipeWriter(ITypeSymbol? type) => EqualsType(type, PipeWriter);
     /// <summary>Gets a value indicating whether the type is <c>System.IO.TextReader</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsTextReader(ITypeSymbol? type) => EqualsType(type, TextReader);
     /// <summary>Gets a value indicating whether the type is <c>System.IO.TextWriter</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsTextWriter(ITypeSymbol? type) => EqualsType(type, TextWriter);
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.CancellationToken</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsCancellationToken(ITypeSymbol? type) => EqualsType(type, CancellationToken);
 
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.Task{String}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <param name="isNullable">Optional: Whether to check for nullability of the type argument.</param>
+    /// <returns><see langword="true"/> when the type matches and, when <paramref name="isNullable"/> is specified, the type argument's annotation matches; otherwise <see langword="false"/>.</returns>
     public readonly bool IsTaskString(ITypeSymbol? type, bool? isNullable = null) => IsTaskT(type, isNullable) && ((INamedTypeSymbol)type!).TypeArguments[0].SpecialType == SpecialType.System_String;
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.ValueTask{String}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <param name="isNullable">Optional: Whether to check for nullability of the type argument.</param>
+    /// <returns><see langword="true"/> when the type matches and, when <paramref name="isNullable"/> is specified, the type argument's annotation matches; otherwise <see langword="false"/>.</returns>
     public readonly bool IsValueTaskString(ITypeSymbol? type, bool? isNullable = null) => IsValueTaskT(type, isNullable) && ((INamedTypeSymbol)type!).TypeArguments[0].SpecialType == SpecialType.System_String;
 
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.Task{Int32}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsTaskInt32(ITypeSymbol? type) => IsTaskT(type) && ((INamedTypeSymbol)type!).TypeArguments[0].SpecialType == SpecialType.System_Int32;
     /// <summary>Gets a value indicating whether the type is <c>System.Threading.Tasks.ValueTask{Int32}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsValueTaskInt32(ITypeSymbol? type) => IsValueTaskT(type) && ((INamedTypeSymbol)type!).TypeArguments[0].SpecialType == SpecialType.System_Int32;
 
     /// <summary>Gets a value indicating whether the type is <c>System.Collections.Generic.IEnumerable{Byte}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsIEnumerableByte(ITypeSymbol? type) => IsIEnumerableT(type) && ((INamedTypeSymbol)type!).TypeArguments[0].SpecialType == SpecialType.System_Byte;
     /// <summary>Gets a value indicating whether the type is <c>System.Collections.Generic.IAsyncEnumerable{Byte}</c>.</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsIAsyncEnumerableByte(ITypeSymbol? type) => IsIAsyncEnumerableT(type) && ((INamedTypeSymbol)type!).TypeArguments[0].SpecialType == SpecialType.System_Byte;
 
     /// <summary>Gets a value indicating whether the type is a logger type (<c>ILogger</c> or <c>ILogger{T}</c>).</summary>
+    /// <param name="type">The type to check.</param>
+    /// <returns><see langword="true"/> when the type matches.</returns>
     public readonly bool IsLogger(ITypeSymbol? type)
     {
         if (type == null) return false;
@@ -232,6 +277,9 @@ public static class TypeResolutionExtensions
     /// <summary>
     /// Resolves the best <see cref="INamedTypeSymbol"/> for the specified metadata name.
     /// </summary>
+    /// <param name="compilation">The compilation to resolve the type from.</param>
+    /// <param name="metadataName">The fully qualified metadata name of the type.</param>
+    /// <returns>The resolved type symbol, or <see langword="null"/> when neither the compilation nor any referenced assembly defines it.</returns>
     public static INamedTypeSymbol? GetBestTypeByMetadataName(this Compilation compilation, string metadataName)
     {
         var type = compilation.GetTypeByMetadataName(metadataName);

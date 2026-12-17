@@ -82,6 +82,7 @@ public abstract class IOEvent
     /// <summary>
     /// Represents an event requesting a character input.
     /// </summary>
+    /// <param name="write">The action to write the input character to the processor.</param>
     public sealed class InputCharEvent(Action<char> write) : IOEvent
     {
         /// <summary>
@@ -129,8 +130,6 @@ public abstract class IOEvent
         /// <param name="s">The input string.</param>
         public void Write(string s) => write(s);
     }
-
-
 
     /// <summary>
     /// Represents an event that outputs a character.
@@ -233,5 +232,4 @@ public abstract class IOEvent
             : throw new ArgumentOutOfRangeException(
                 nameof(steps), steps, "Step count must be positive.");
     }
-
 }
