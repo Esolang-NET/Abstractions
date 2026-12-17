@@ -339,6 +339,21 @@ public class StateTokenTests
     }
 
     [Test]
+    public async Task Base58_LargeInputRoundTrips()
+    {
+        // Regression: inputs past roughly 1.92 MB (about 2.62 million
+        // digits) used to index past the chunk power table and throw
+        // IndexOutOfRangeException. StateTokenFormat.Encode can hand
+        // Encode an envelope that large (an incompressible payload
+        // near MaxPayloadLength) before its token length check.
+        var bytes = RandomBytes(2_000_000, 58);
+        var encoded = StateTokenBase58.Encode(bytes);
+        await Assert.That(encoded.Length).IsGreaterThan(2_621_440);
+        await Assert.That(StateTokenBase58.TryDecode(encoded, out var decoded)).IsTrue();
+        await Assert.That(decoded).IsEquivalentTo(bytes);
+    }
+
+    [Test]
     public async Task Base58_RejectsInvalid()
     {
         await Assert.That(StateTokenBase58.TryDecode("", out var empty)).IsFalse();
