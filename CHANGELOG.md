@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.0.0-alpha.3] - 2026-12-17
+
 ### Added
 
 - **Esolang.Processor.Abstractions**: Added the shared state token base used by the per-language MCP `*_step` tools and CLIs to resume execution incrementally: `StateTokenLanguage` (Brainfuck = 1, Piet = 2, Funge = 3, available on every target framework), and on net10.0 and later `StateTokenFormat` (the common envelope: magic, version, language tag, compression/source flags, smallest-of none/Deflate/Brotli payload, CRC32, with corruption reported as malformed before version/language are interpreted), `StateTokenBase58` (Bitcoin-alphabet base58), `StateTokenPayloadWriter`/`StateTokenPayloadReader` (LEB128 varint / zigzag / length-prefixed string and bytes primitives), and `StateTokenError`. The wire format is unchanged from the copies previously replicated in each language repository; only the language payload remains in each `Esolang.*.Processor`. The codec is net10.0+ only because netstandard2.0/2.1 have no Brotli, and a build that could not decode Brotli-compressed tokens would diverge from the shared format; no dependencies were added.
@@ -117,7 +119,8 @@ The format is based on Keep a Changelog.
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.2...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.3...HEAD
+[4.0.0-alpha.3]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.2...v4.0.0-alpha.3
 [4.0.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha...v4.0.0-alpha.2
 [4.0.0-alpha]: https://github.com/Esolang-NET/Abstractions/compare/v3.0.0...v4.0.0-alpha
 [3.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v2.0.5...v3.0.0
