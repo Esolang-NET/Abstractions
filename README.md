@@ -4,7 +4,7 @@
 
 Unified abstractions and interfaces for the Esolang.NET ecosystem.
 
-> This README describes 4.0.0. Step events (`IOEvent.StepEvent`, requested per run via `emitStepEvents`) and the shared state token base are new in 4.0.0 and are not in 3.0.0.
+> Step events (`IOEvent.StepEvent`, requested per run via `emitStepEvents`) and the shared state token base are new in 4.0.0 and are not in 3.0.0.
 
 ## Overview
 

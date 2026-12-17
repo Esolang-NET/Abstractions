@@ -2,7 +2,7 @@
 
 Provides extension methods for running `IEventProcessor` using various I/O abstractions.
 
-> This README describes 4.0.0. Step events (`IOEvent.StepEvent`) are new in 4.0.0 and are not in 3.0.0.
+> Step events (`IOEvent.StepEvent`) are new in 4.0.0 and are not in 3.0.0.
 
 ## Installation
 

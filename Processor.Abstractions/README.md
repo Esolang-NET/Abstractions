@@ -2,7 +2,7 @@
 
 Unified processor abstractions for esolang execution across the Esolang.NET ecosystem.
 
-> This README describes 4.0.0. Step events and the state token base below are new in 4.0.0 and are not in 3.0.0.
+> Step events and the state token base below are new in 4.0.0 and are not in 3.0.0.
 
 ## Installation
 
