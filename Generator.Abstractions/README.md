@@ -26,10 +26,25 @@ The `KnownTypes` struct provides a standardized way to resolve and compare commo
 
 To support diverse esolang execution models, several "Kind" enums are provided to classify method signatures:
 
-- **MethodInputKind**: Classifies how the esolang receives input (e.g., `TextReader`, `PipeReader`, `byte[]`, or none).
-- **MethodOutputKind**: Classifies how the esolang sends output (e.g., `TextWriter`, `PipeWriter`, `StringBuilder`, or none).
-- **MethodReturnKind**: Determines the method's return pattern (e.g., `void`, `string`, `int`, `Task`, `IEnumerable`, `IAsyncEnumerable`).
+- **MethodInputKind**: Classifies how the esolang receives input: `None`, `String` (`string` parameter), `TextReader`, or `PipeReader`.
+- **MethodOutputKind**: Classifies how the esolang sends output: `None`, `TextWriter`, `PipeWriter`, `ReturnString` (returned as `string`), `ReturnIEnumerable` (yielded as `IEnumerable<byte>`), or `ReturnIAsyncEnumerable` (yielded as `IAsyncEnumerable<byte>`).
+- **MethodReturnKind**: Determines the method's return pattern: `Invalid`, `Void`, `Int32`, `String` / `NullableString`, `Task` / `TaskInt32` / `TaskString` / `TaskNullableString`, `ValueTask` / `ValueTaskInt32` / `ValueTaskString` / `ValueTaskNullableString`, `IEnumerableByte`, or `IAsyncEnumerableByte`.
+
+### MethodSignatureBinding
+
+`MethodSignatureBinder.Bind(method, types)` returns a `MethodSignatureBinding` record struct carrying the return/input/output kinds, the expressions used to access input, output, the cancellation token, and the logger, any parameters the common binding logic did not handle, and a `BindingError` when binding failed (`IsValid` is `false` exactly when `Error` is non-null). `MethodSignatureBinder.BindReturnKind(returnType, types)` classifies a return type on its own.
 
 ### Diagnostic Handling
 
-- **BindingError**: A type-safe record hierarchy representing diagnostic errors encountered during the binding process (e.g., `UnsupportedReturnType`, `DuplicateInput`, `ReturnOutputConflict`).
+- **BindingError**: A type-safe record hierarchy representing diagnostic errors encountered during the binding process: `UnsupportedReturnType`, `InvalidParameterModifier`, `DuplicateInput`, `DuplicateOutput`, `DuplicateCancellationToken`, `DuplicateLogger`, and `ReturnOutputConflict`. Each carries a `BindingErrorKind` and the associated `Location`.
+- **TypeResolutionExtensions**: `GetBestTypeByMetadataName` resolves a type symbol by metadata name, falling back to the referenced assemblies when the compilation itself cannot pick one (for example when two referenced assemblies define the same metadata name).
+
+## Target Framework
+
+- **netstandard2.0 / netstandard2.1** — usable from Roslyn source generators and analyzers.
+
+## See Also
+
+- [Esolang.Funge](https://github.com/Esolang-NET/Funge) — Funge-98 implementation
+- [Esolang.Brainfuck](https://github.com/Esolang-NET/Brainfuck) — Brainfuck implementation
+- [Esolang.Piet](https://github.com/Esolang-NET/Piet) — Piet implementation

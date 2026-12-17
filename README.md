@@ -4,9 +4,11 @@
 
 Unified abstractions and interfaces for the Esolang.NET ecosystem.
 
+> This README describes 4.0.0. Step events (`IOEvent.StepEvent`, requested per run via `emitStepEvents`) and the shared state token base are new in 4.0.0 and are not in 3.0.0.
+
 ## Overview
 
-This repository provides common abstractions used across multiple esolang interpreter and code generator projects such as Funge-98, Brainfuck, and Piet. It defines a unified model for execution, I/O processing, and source generation.
+This repository provides common abstractions used across multiple esolang interpreter and code generator projects such as Funge-98, Brainfuck, and Piet. It defines a unified model for execution, I/O processing, and source generation, plus (on net10.0 and later) the shared state token envelope the per-language MCP `*_step` tools and CLIs use to resume execution incrementally.
 
 ## Choose Package
 
@@ -14,7 +16,7 @@ This repository provides common abstractions used across multiple esolang interp
 | --- | --- |
 | Create code generators or binders | [Esolang.Generator.Abstractions](./Generator.Abstractions/README.md) |
 | Implement a new esolang interpreter | [Esolang.Interpreter.Abstractions](./Interpreter.Abstractions/README.md) |
-| Define core execution and I/O models | [Esolang.Processor.Abstractions](./Processor.Abstractions/README.md) |
+| Define core execution and I/O models, or issue/resume state tokens | [Esolang.Processor.Abstractions](./Processor.Abstractions/README.md) |
 | Add I/O extensions (Text, Pipelines, etc.) | [Esolang.Processor.Extensions.IO](./Processor.Extensions.IO/README.md) |
 
 ## Install

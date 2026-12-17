@@ -29,7 +29,7 @@ public enum BindingErrorKind
 public abstract record BindingError
 {
     /// <summary>
-    /// 
+    /// Initializes a new instance of the <see cref="BindingError"/> record.
     /// </summary>
     /// <param name="Kind">The kind of error.</param>
     /// <param name="Location">The location associated with the error.</param>

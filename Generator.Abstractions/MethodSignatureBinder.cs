@@ -126,6 +126,9 @@ public static class MethodSignatureBinder
     /// <summary>
     /// Binds the return type symbol to a <see cref="MethodReturnKind"/>.
     /// </summary>
+    /// <param name="returnType">The return type symbol to bind.</param>
+    /// <param name="types">The known types for the compilation.</param>
+    /// <returns>The bound return kind, or <see cref="MethodReturnKind.Invalid"/> when unsupported.</returns>
     public static MethodReturnKind BindReturnKind(ITypeSymbol returnType, KnownTypes types)
     {
         if (returnType.SpecialType == SpecialType.System_Void) return MethodReturnKind.Void;
