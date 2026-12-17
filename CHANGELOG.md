@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Esolang.Processor.Abstractions**: `StateTokenBase58.Encode` no longer throws `IndexOutOfRangeException` for inputs past roughly 1.92 MB (about 2.62 million digits). The chunk power table now covers every int digit count, so encoding an envelope larger than the token length cap (for example an incompressible payload near `MaxPayloadLength`, which `StateTokenFormat.Encode` rejects only after encoding) completes and is rejected as documented instead of crashing. Existing tokens are unaffected.
+
 ## [4.0.0-alpha.3] - 2026-12-17
 
 ### Added

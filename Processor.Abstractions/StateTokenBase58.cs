@@ -23,9 +23,12 @@ public static class StateTokenBase58
 
     static readonly sbyte[] AlphabetValues = BuildAlphabetValues();
 
-    // 58^(10 * 2^k) for k = 0..17, filled lazily under a lock;
-    // 10 * 2^17 digits exceeds any token this format accepts.
-    static readonly BigInteger?[] ChunkPowers = new BigInteger?[18];
+    // 58^(10 * 2^k) for k = 0..27, filled lazily under a lock.
+    // ChunkDigits never returns more than 10 * 2^27 (the next chunk
+    // would exceed any int digit count), so the table covers every
+    // input length, including envelopes past the token length cap
+    // that Encode rejects only after encoding them.
+    static readonly BigInteger?[] ChunkPowers = new BigInteger?[28];
     static readonly Lock ChunkPowersLock = new();
 
     static sbyte[] BuildAlphabetValues()
@@ -116,7 +119,9 @@ public static class StateTokenBase58
     static int ChunkDigits(int digits)
     {
         var chunk = 10;
-        while (chunk * 2 < digits)
+        // chunk * 2 < digits, written so the doubling cannot
+        // overflow for digit counts near int.MaxValue.
+        while (chunk <= (digits - 1) / 2)
             chunk *= 2;
         return chunk;
     }
