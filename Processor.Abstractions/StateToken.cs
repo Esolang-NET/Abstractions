@@ -7,6 +7,7 @@
 // on net10.0 or later. StateTokenLanguage itself has no such
 // dependency and is available on every target framework.
 #if NET10_0_OR_GREATER
+using System.Buffers;
 using System.IO.Compression;
 
 namespace Esolang.Processor;
@@ -77,7 +78,7 @@ public static class StateTokenFormat
     /// Envelope bytes around the (compressed) payload: the 5-byte
     /// header plus the 4-byte CRC32. Lets a caller with an issuance
     /// cap on the compressed payload length check it against
-    /// <see cref="EncodeEnvelope"/>'s result length.
+    /// <see cref="EncodeEnvelope(StateTokenLanguage, bool, ReadOnlySpan{byte}, CancellationToken)"/>'s result length.
     /// </summary>
     public const int EnvelopeOverhead = HeaderLength + CrcLength;
 
@@ -111,7 +112,7 @@ public static class StateTokenFormat
     /// no reader would accept it. Callers that give up issuance
     /// instead of failing, or have a stricter issuance cap, should
     /// check the payload and the envelope length from
-    /// <see cref="EncodeEnvelope"/> before base58-encoding it
+    /// <see cref="EncodeEnvelope(StateTokenLanguage, bool, ReadOnlySpan{byte}, CancellationToken)"/> before base58-encoding it
     /// themselves.
     /// </exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
@@ -121,8 +122,42 @@ public static class StateTokenFormat
         byte[] payload,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(payload);
+        return Encode(language, sourceEmbedded, payload.AsSpan(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Encodes a payload into a base58 state token, trying no
+    /// compression, raw Deflate, and Brotli and keeping the smallest
+    /// (ties keep the simpler form). Span form of the
+    /// <c>byte[]</c> overload, so a payload can be issued straight
+    /// from <see cref="StateTokenPayloadWriter.WrittenSpan"/>
+    /// without copying it into an array first.
+    /// </summary>
+    /// <param name="language">Language the token is issued for.</param>
+    /// <param name="sourceEmbedded">Whether the payload embeds the source.</param>
+    /// <param name="payload">Language payload bytes.</param>
+    /// <param name="cancellationToken">
+    /// Checked during compression and the base58 conversion, which
+    /// can take noticeable time for large payloads.
+    /// </param>
+    /// <returns>The base58 state token.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="language"/> is not a defined
+    /// <see cref="StateTokenLanguage"/> value, <paramref name="payload"/>
+    /// is longer than <see cref="MaxPayloadLength"/>, or the encoded
+    /// token would exceed <see cref="MaxTokenLength"/> characters, so
+    /// no reader would accept it.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public static string Encode(
+        StateTokenLanguage language,
+        bool sourceEmbedded,
+        ReadOnlySpan<byte> payload,
+        CancellationToken cancellationToken = default)
+    {
         var token = StateTokenBase58.Encode(
-            EncodeEnvelope(language, sourceEmbedded, payload, cancellationToken),
+            EncodeEnvelope(language, sourceEmbedded, payload, cancellationToken).AsSpan(),
             cancellationToken);
         if (token.Length > MaxTokenLength)
         {
@@ -138,7 +173,7 @@ public static class StateTokenFormat
     /// without the base58 step, so callers can apply their own
     /// issuance size cap on the envelope length before paying for the
     /// base conversion, then pass the result to
-    /// <see cref="StateTokenBase58.Encode"/>.
+    /// <see cref="StateTokenBase58.Encode(ReadOnlySpan{byte}, CancellationToken)"/>.
     /// </summary>
     /// <param name="language">Language the token is issued for.</param>
     /// <param name="sourceEmbedded">Whether the payload embeds the source.</param>
@@ -160,6 +195,35 @@ public static class StateTokenFormat
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(payload);
+        return EncodeEnvelope(
+            language, sourceEmbedded, payload.AsSpan(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Builds the binary envelope (header, compressed payload, CRC32)
+    /// without the base58 step. Span form of the <c>byte[]</c>
+    /// overload, so a payload can be enveloped straight from
+    /// <see cref="StateTokenPayloadWriter.WrittenSpan"/> without
+    /// copying it into an array first.
+    /// </summary>
+    /// <param name="language">Language the token is issued for.</param>
+    /// <param name="sourceEmbedded">Whether the payload embeds the source.</param>
+    /// <param name="payload">Language payload bytes.</param>
+    /// <param name="cancellationToken">Checked during compression.</param>
+    /// <returns>The binary envelope bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="language"/> is not a defined
+    /// <see cref="StateTokenLanguage"/> value, or
+    /// <paramref name="payload"/> is longer than
+    /// <see cref="MaxPayloadLength"/>.
+    /// </exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public static byte[] EncodeEnvelope(
+        StateTokenLanguage language,
+        bool sourceEmbedded,
+        ReadOnlySpan<byte> payload,
+        CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         if (language is not (StateTokenLanguage.Brainfuck
             or StateTokenLanguage.Piet or StateTokenLanguage.Funge
@@ -198,7 +262,7 @@ public static class StateTokenFormat
         bytes[2] = CurrentVersion;
         bytes[3] = (byte)language;
         bytes[4] = flags;
-        best.CopyTo(bytes, HeaderLength);
+        best.CopyTo(bytes.AsSpan(HeaderLength));
         var crc = Crc32(bytes.AsSpan(0, HeaderLength + best.Length));
         bytes[^4] = (byte)crc;
         bytes[^3] = (byte)(crc >> 8);
@@ -246,6 +310,43 @@ public static class StateTokenFormat
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(token);
+        return TryDecode(
+            token.AsSpan(), expectedLanguage,
+            out payload, out sourceEmbedded, out actualLanguage, out error,
+            cancellationToken);
+    }
+
+    /// <summary>
+    /// Decodes and validates a state token envelope for the expected
+    /// language, returning the decompressed payload. Span form of
+    /// the <c>string</c> overload, so a token embedded in a larger
+    /// string can be decoded from a slice without a substring copy;
+    /// the CRC-before-header reporting is the same.
+    /// </summary>
+    /// <param name="token">State token to decode.</param>
+    /// <param name="expectedLanguage">Language the token must have been issued for.</param>
+    /// <param name="payload">Decompressed payload, or empty when decoding fails.</param>
+    /// <param name="sourceEmbedded">Whether the payload embeds the source.</param>
+    /// <param name="actualLanguage">
+    /// Language tag found in the token once its CRC and version have
+    /// verified, or 0 when the token did not get that far.
+    /// </param>
+    /// <param name="error">Why decoding failed, or <see cref="StateTokenError.None"/> on success.</param>
+    /// <param name="cancellationToken">
+    /// Checked during the base58 conversion and decompression of a
+    /// long token.
+    /// </param>
+    /// <returns><see langword="true"/> when the envelope decoded and validated.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public static bool TryDecode(
+        ReadOnlySpan<char> token,
+        StateTokenLanguage expectedLanguage,
+        out byte[] payload,
+        out bool sourceEmbedded,
+        out StateTokenLanguage actualLanguage,
+        out StateTokenError error,
+        CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         payload = [];
         sourceEmbedded = false;
@@ -317,7 +418,8 @@ public static class StateTokenFormat
         return decoded;
     }
 
-    static byte[] Compress(byte[] payload, int method, CancellationToken cancellationToken)
+    static byte[] Compress(
+        ReadOnlySpan<byte> payload, int method, CancellationToken cancellationToken)
     {
         using var output = new MemoryStream();
         using (Stream stream = method == 1
@@ -338,7 +440,7 @@ public static class StateTokenFormat
             for (var offset = 0; offset < payload.Length; offset += 65536)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                stream.Write(payload.AsSpan(
+                stream.Write(payload.Slice(
                     offset, Math.Min(65536, payload.Length - offset)));
             }
             cancellationToken.ThrowIfCancellationRequested();
@@ -357,6 +459,10 @@ public static class StateTokenFormat
         payload = [];
         error = StateTokenError.None;
         cancellationToken.ThrowIfCancellationRequested();
+        // Rented instead of allocated per call: an 80 KiB buffer
+        // would otherwise dominate the decode allocation of every
+        // compressed token, however small the payload.
+        var buffer = ArrayPool<byte>.Shared.Rent(81920);
         try
         {
             using var input = new MemoryStream(
@@ -365,9 +471,8 @@ public static class StateTokenFormat
                 ? new DeflateStream(input, CompressionMode.Decompress)
                 : new BrotliStream(input, CompressionMode.Decompress);
             using var output = new MemoryStream();
-            var buffer = new byte[81920];
             int read;
-            while ((read = decompressor.Read(buffer)) > 0)
+            while ((read = decompressor.Read(buffer.AsSpan())) > 0)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (output.Length + read > MaxPayloadLength)
@@ -375,7 +480,7 @@ public static class StateTokenFormat
                     error = StateTokenError.LimitExceeded;
                     return false;
                 }
-                output.Write(buffer, 0, read);
+                output.Write(buffer.AsSpan(0, read));
             }
             payload = output.ToArray();
             return true;
@@ -392,6 +497,10 @@ public static class StateTokenFormat
         {
             error = StateTokenError.Malformed;
             return false;
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
         }
     }
 

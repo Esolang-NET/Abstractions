@@ -1,5 +1,6 @@
 // See StateToken.cs for why the state token codec is net10.0+ only.
 #if NET10_0_OR_GREATER
+using System.Buffers;
 using System.Text;
 
 namespace Esolang.Processor;
@@ -17,18 +18,31 @@ namespace Esolang.Processor;
 /// </summary>
 public sealed class StateTokenPayloadWriter
 {
-    readonly List<byte> bytes = [];
+    readonly ArrayBufferWriter<byte> buffer = new();
+
+    /// <summary>
+    /// The payload bytes written so far, without copying them into
+    /// an array. Lets a caller issue a token straight from the
+    /// writer (<c>StateTokenFormat.Encode(language, embedded,
+    /// writer.WrittenSpan)</c>) instead of paying for
+    /// <see cref="ToArray"/> only to hand the copy to the encoder.
+    /// The span is invalidated by the next write to this writer.
+    /// </summary>
+    public ReadOnlySpan<byte> WrittenSpan => buffer.WrittenSpan;
 
     /// <summary>Writes an unsigned LEB128 varint.</summary>
     /// <param name="value">Value to write.</param>
     public void WriteUnsigned(ulong value)
     {
+        Span<byte> bytes = stackalloc byte[10];
+        var length = 0;
         while (value >= 0x80)
         {
-            bytes.Add((byte)(value | 0x80));
+            bytes[length++] = (byte)(value | 0x80);
             value >>= 7;
         }
-        bytes.Add((byte)value);
+        bytes[length++] = (byte)value;
+        buffer.Write(bytes[..length]);
     }
 
     /// <summary>Writes a signed integer as a zigzag LEB128 varint.</summary>
@@ -41,7 +55,7 @@ public sealed class StateTokenPayloadWriter
     public void WriteBytes(ReadOnlySpan<byte> value)
     {
         WriteUnsigned((ulong)value.Length);
-        bytes.AddRange(value);
+        buffer.Write(value);
     }
 
     /// <summary>
@@ -50,7 +64,7 @@ public sealed class StateTokenPayloadWriter
     /// </summary>
     /// <param name="value">Bytes to write.</param>
     public void WriteRawBytes(ReadOnlySpan<byte> value)
-        => bytes.AddRange(value);
+        => buffer.Write(value);
 
     /// <summary>Writes a length-prefixed UTF-8 string.</summary>
     /// <param name="value">String to write.</param>
@@ -58,12 +72,26 @@ public sealed class StateTokenPayloadWriter
     public void WriteString(string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        WriteBytes(Encoding.UTF8.GetBytes(value));
+        WriteString(value.AsSpan());
     }
 
-    /// <summary>Returns the written payload bytes.</summary>
+    /// <summary>
+    /// Writes a length-prefixed UTF-8 string. Span form of the
+    /// <c>string</c> overload; the UTF-8 bytes are encoded straight
+    /// into the payload buffer instead of a temporary array.
+    /// </summary>
+    /// <param name="value">String to write.</param>
+    public void WriteString(ReadOnlySpan<char> value)
+    {
+        var byteCount = Encoding.UTF8.GetByteCount(value);
+        WriteUnsigned((ulong)byteCount);
+        var written = Encoding.UTF8.GetBytes(value, buffer.GetSpan(byteCount));
+        buffer.Advance(written);
+    }
+
+    /// <summary>Returns a copy of the written payload bytes.</summary>
     /// <returns>The payload bytes.</returns>
-    public byte[] ToArray() => [.. bytes];
+    public byte[] ToArray() => buffer.WrittenSpan.ToArray();
 }
 
 /// <summary>
@@ -76,16 +104,36 @@ public sealed class StateTokenPayloadWriter
 /// decoded values semantically and check <see cref="AtEnd"/> so
 /// trailing bytes are rejected.
 /// </summary>
-/// <param name="payload">Payload bytes to read.</param>
-public sealed class StateTokenPayloadReader(byte[] payload)
+public sealed class StateTokenPayloadReader
 {
     static readonly UTF8Encoding StrictUtf8 = new(
         encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
-    readonly byte[] payload = payload
-        ?? throw new ArgumentNullException(nameof(payload));
+    // Memory rather than Span because the reader keeps the payload
+    // for its whole lifetime; the byte[] constructor is the same
+    // storage without a copy either way.
+    readonly ReadOnlyMemory<byte> payload;
 
     int position;
+
+    /// <summary>Creates a reader over payload bytes.</summary>
+    /// <param name="payload">Payload bytes to read.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="payload"/> is <see langword="null"/>.</exception>
+    public StateTokenPayloadReader(byte[] payload)
+    {
+        ArgumentNullException.ThrowIfNull(payload);
+        this.payload = payload;
+    }
+
+    /// <summary>
+    /// Creates a reader over a payload slice, so a payload held in
+    /// a larger buffer can be read without copying the slice into
+    /// an array first. The memory must stay valid and unchanged
+    /// while the reader is in use.
+    /// </summary>
+    /// <param name="payload">Payload bytes to read.</param>
+    public StateTokenPayloadReader(ReadOnlyMemory<byte> payload)
+        => this.payload = payload;
 
     /// <summary>Whether the whole payload has been consumed.</summary>
     public bool AtEnd => position == payload.Length;
@@ -110,7 +158,7 @@ public sealed class StateTokenPayloadReader(byte[] payload)
         {
             if (position >= payload.Length)
                 return false;
-            var b = payload[position++];
+            var b = payload.Span[position++];
             if (i == 9 && b > 1)
             {
                 value = 0;
@@ -187,7 +235,7 @@ public sealed class StateTokenPayloadReader(byte[] payload)
             error = StateTokenError.Malformed;
             return false;
         }
-        value = payload.AsSpan(position, (int)length).ToArray();
+        value = payload.Span.Slice(position, (int)length).ToArray();
         position += (int)length;
         return true;
     }
@@ -206,7 +254,7 @@ public sealed class StateTokenPayloadReader(byte[] payload)
         value = [];
         if (count > Remaining)
             return false;
-        value = payload.AsSpan(position, count).ToArray();
+        value = payload.Span.Slice(position, count).ToArray();
         position += count;
         return true;
     }
@@ -257,7 +305,7 @@ public sealed class StateTokenPayloadReader(byte[] payload)
         }
         try
         {
-            value = StrictUtf8.GetString(payload, position, (int)length);
+            value = StrictUtf8.GetString(payload.Span.Slice(position, (int)length));
             position += (int)length;
             return true;
         }

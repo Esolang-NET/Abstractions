@@ -511,5 +511,163 @@ public class StateTokenTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             new StateTokenPayloadReader(payload).TryReadBytes(-1, out _, out _));
     }
+
+    [Test]
+    public async Task SpanOverloads_ProduceIdenticalTokens()
+    {
+        // A slice of a larger buffer, so the span overloads are
+        // exercised with a non-zero offset. The token must match
+        // the fixed vector in Encode_FixedVector: the span forms
+        // change only how bytes are handed over, not the format.
+        byte[] backing = [9, 9, 1, 2, 3, 250, 251, 252, 9];
+        byte[] payloadBytes = [1, 2, 3, 250, 251, 252];
+        var token = StateTokenFormat.Encode(
+            StateTokenLanguage.Brainfuck, sourceEmbedded: true,
+            backing.AsSpan(2, 6));
+        await Assert.That(token).IsEqualTo("2wVQKEDBDk92mNPbnaXLk");
+        await Assert.That(StateTokenFormat.EncodeEnvelope(
+            StateTokenLanguage.Brainfuck, sourceEmbedded: true,
+            backing.AsSpan(2, 6)))
+            .IsEquivalentTo(StateTokenFormat.EncodeEnvelope(
+                StateTokenLanguage.Brainfuck, sourceEmbedded: true,
+                payloadBytes));
+
+        await Assert.That(StateTokenBase58.Encode(backing.AsSpan(2, 6)))
+            .IsEqualTo(StateTokenBase58.Encode(payloadBytes));
+        await Assert.That(StateTokenBase58.Encode([])).IsEqualTo("");
+        await Assert.That(StateTokenBase58.Encode(
+            (ReadOnlySpan<byte>)[0, 0, 1])).IsEqualTo("112");
+
+        // Decode from a slice of a larger string, without a
+        // substring copy.
+        var embedded = $"xx{token}yy";
+        var ok = StateTokenFormat.TryDecode(
+            embedded.AsSpan(2, token.Length), StateTokenLanguage.Brainfuck,
+            out var payload, out var sourceEmbedded, out var actual, out var error);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(error).IsEqualTo(StateTokenError.None);
+        await Assert.That(sourceEmbedded).IsTrue();
+        await Assert.That(actual).IsEqualTo(StateTokenLanguage.Brainfuck);
+        await Assert.That(payload).IsEquivalentTo(new byte[] { 1, 2, 3, 250, 251, 252 });
+
+        var malformed = StateTokenFormat.TryDecode(
+            "0OIl".AsSpan(), StateTokenLanguage.Brainfuck,
+            out _, out _, out _, out var malformedError);
+        await Assert.That(malformed).IsFalse();
+        await Assert.That(malformedError).IsEqualTo(StateTokenError.Malformed);
+        var limited = StateTokenFormat.TryDecode(
+            new string('1', StateTokenFormat.MaxTokenLength + 1).AsSpan(),
+            StateTokenLanguage.Brainfuck,
+            out _, out _, out _, out var limitError);
+        await Assert.That(limited).IsFalse();
+        await Assert.That(limitError).IsEqualTo(StateTokenError.LimitExceeded);
+
+        await Assert.That(StateTokenBase58.TryDecode(
+            "xx2NEpo7TZRRrLZSi2Uyy".AsSpan(2, 17), out var hello)).IsTrue();
+        await Assert.That(hello)
+            .IsEquivalentTo(Encoding.UTF8.GetBytes("Hello World!"));
+        await Assert.That(StateTokenBase58.TryDecode(
+            [], out var empty)).IsFalse();
+        await Assert.That(empty.Length).IsEqualTo(0);
+        await Assert.That(StateTokenBase58.TryDecode("0".AsSpan(), out _)).IsFalse();
+        await Assert.That(StateTokenBase58.TryDecode("111".AsSpan(), out var zeros))
+            .IsTrue();
+        await Assert.That(zeros).IsEquivalentTo(new byte[] { 0, 0, 0 });
+    }
+
+    [Test]
+    public async Task PayloadWriter_WrittenSpanAndWriteStringSpan()
+    {
+        var writer = new StateTokenPayloadWriter();
+        await Assert.That(writer.WrittenSpan.Length).IsEqualTo(0);
+        writer.WriteString("héllo 世界".AsSpan());
+        writer.WriteString([]);
+        writer.WriteUnsigned(300);
+        await Assert.That(writer.WrittenSpan.ToArray())
+            .IsEquivalentTo(writer.ToArray());
+
+        // Issuing straight from WrittenSpan gives the same token
+        // as issuing from the ToArray copy.
+        await Assert.That(StateTokenFormat.Encode(
+            StateTokenLanguage.Piet, sourceEmbedded: true, writer.WrittenSpan))
+            .IsEqualTo(StateTokenFormat.Encode(
+                StateTokenLanguage.Piet, sourceEmbedded: true, writer.ToArray()));
+
+        // The span reflects later writes.
+        var length = writer.WrittenSpan.Length;
+        writer.WriteUnsigned(1);
+        await Assert.That(writer.WrittenSpan.Length).IsEqualTo(length + 1);
+
+        // Span and string forms write identical bytes, including
+        // the replacement fallback for an unpaired surrogate.
+        var fromString = new StateTokenPayloadWriter();
+        fromString.WriteString("\uD800x");
+        var fromSpan = new StateTokenPayloadWriter();
+        fromSpan.WriteString("\uD800x".AsSpan());
+        await Assert.That(fromSpan.ToArray()).IsEquivalentTo(fromString.ToArray());
+    }
+
+    [Test]
+    public async Task PayloadReader_MemoryConstructorReadsSlice()
+    {
+        var writer = new StateTokenPayloadWriter();
+        writer.WriteString("hello");
+        writer.WriteUnsigned(300);
+        var payload = writer.ToArray();
+        byte[] backing = [9, 9, .. payload, 9];
+
+        var reader = new StateTokenPayloadReader(
+            backing.AsMemory(2, payload.Length));
+        await Assert.That(reader.Remaining).IsEqualTo(payload.Length);
+        await Assert.That(reader.TryReadString(out var text)).IsTrue();
+        await Assert.That(text).IsEqualTo("hello");
+        await Assert.That(reader.TryReadUnsigned(out var value)).IsTrue();
+        await Assert.That(value).IsEqualTo(300UL);
+        await Assert.That(reader.AtEnd).IsTrue();
+
+        var empty = new StateTokenPayloadReader(ReadOnlyMemory<byte>.Empty);
+        await Assert.That(empty.AtEnd).IsTrue();
+        await Assert.That(empty.Remaining).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task SpanOverloads_CancelledRejectedAndNullLiterals()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        Assert.Throws<OperationCanceledException>(() =>
+            StateTokenFormat.Encode(
+                StateTokenLanguage.Piet, false,
+                (ReadOnlySpan<byte>)[1, 2, 3], source.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            StateTokenFormat.EncodeEnvelope(
+                StateTokenLanguage.Piet, false,
+                (ReadOnlySpan<byte>)[1, 2, 3], source.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            StateTokenFormat.TryDecode(
+                "abc".AsSpan(), StateTokenLanguage.Piet,
+                out _, out _, out _, out _, source.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            StateTokenBase58.Encode((ReadOnlySpan<byte>)[1, 2, 3], source.Token));
+        Assert.Throws<OperationCanceledException>(() =>
+            StateTokenBase58.TryDecode("abc".AsSpan(), out _, source.Token));
+
+        // The span forms reject the same inputs as the array forms.
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            StateTokenFormat.Encode(
+                StateTokenLanguage.Piet, false,
+                new byte[StateTokenFormat.MaxPayloadLength + 1].AsSpan()));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            StateTokenFormat.EncodeEnvelope(
+                (StateTokenLanguage)9, false, (ReadOnlySpan<byte>)[1]));
+
+        // A null literal still binds to the reference-type
+        // overloads (the span/memory overloads are not applicable
+        // to null), so existing null checks keep throwing
+        // ArgumentNullException instead of becoming ambiguous.
+        Assert.Throws<ArgumentNullException>(() =>
+            StateTokenFormat.EncodeEnvelope(StateTokenLanguage.Piet, false, null!));
+        await Task.CompletedTask;
+    }
 }
 #endif
