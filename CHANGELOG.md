@@ -6,10 +6,13 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.1.1] - 2026-12-21
+
 ### Fixed
 
 - **Esolang.Generator.Abstractions**: `MethodSignatureBinder` logger auto-detection no longer binds names that are out of scope or shadowed in the generated method body, which previously produced generated code that did not compile and no generator diagnostic. Constructor-parameter detection now applies only to primary constructor parameters of instance methods: a regular constructor `ILogger` parameter is never in scope in a method body (CS0103), a primary constructor `ILogger` parameter cannot be used from a static member (CS9105) or at all when declared with a ref kind (CS9108). Field detection (which runs first, including base-type fields) no longer binds compiler-generated backing fields, such as those of an `ILogger` auto-property or a record positional parameter, by their unreferenceable names (a record positional `ILogger` parameter is now bound through the primary constructor parameter instead), no longer binds a base-type logger field hidden by a same-named member, method parameter, or primary constructor parameter, and no longer binds an `internal` or `private protected` base-type logger field declared in an assembly that does not grant access to the containing type's assembly (same-assembly and friend-assembly `private protected` base fields, previously missed, are now detected). All four language generators pick this up when they move to this version.
 - Documentation: added [Esolang.Whitespace](https://github.com/Esolang-NET/Whitespace) to the "See also" lists in the root README and the four package READMEs, which still listed only Funge, Brainfuck, and Piet after Whitespace joined the family in 4.1.0.
+- Package icon updated.
 
 ## [4.1.0] - 2026-12-21
 
@@ -154,7 +157,8 @@ This release consolidates the 4.0.0-alpha through 4.0.0-alpha.4 prereleases; see
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.1...HEAD
+[4.1.1]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0...v4.1.1
 [4.1.0]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.2...v4.1.0
 [4.1.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.1...v4.1.0-alpha.2
 [4.1.0-alpha.1]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0...v4.1.0-alpha.1
