@@ -53,6 +53,22 @@ public static class StateTokenBase58
     public static string Encode(byte[] bytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(bytes);
+        return Encode(bytes.AsSpan(), cancellationToken);
+    }
+
+    /// <summary>
+    /// Encodes bytes as base58; leading zero bytes become leading
+    /// <c>'1'</c> characters. An empty input encodes to an empty
+    /// string. Span form of the <c>byte[]</c> overload, so a caller
+    /// holding a slice does not copy it into an array first.
+    /// </summary>
+    /// <param name="bytes">Bytes to encode.</param>
+    /// <param name="cancellationToken">Checked during the conversion of a large input.</param>
+    /// <returns>The base58 string.</returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public static string Encode(
+        ReadOnlySpan<byte> bytes, CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         var zeros = 0;
         while (zeros < bytes.Length && bytes[zeros] == 0)
@@ -67,10 +83,18 @@ public static class StateTokenBase58
         while (digits > 1 && PowerOf58(digits - 1, cancellationToken) > number)
             digits--;
 
-        var buffer = new char[zeros + digits];
-        buffer.AsSpan(0, zeros).Fill('1');
-        EncodeFixed(number, digits, buffer, zeros, cancellationToken);
-        return new string(buffer);
+        // Write straight into the result string instead of a
+        // temporary char[] that new string(buffer) would copy.
+        return string.Create(
+            zeros + digits,
+            (number, zeros, digits, cancellationToken),
+            static (buffer, state) =>
+            {
+                buffer[..state.zeros].Fill('1');
+                EncodeFixed(
+                    state.number, state.digits, buffer, state.zeros,
+                    state.cancellationToken);
+            });
     }
 
     /// <summary>Decodes a base58 string.</summary>
@@ -87,6 +111,26 @@ public static class StateTokenBase58
         string text, out byte[] bytes, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(text);
+        return TryDecode(text.AsSpan(), out bytes, cancellationToken);
+    }
+
+    /// <summary>Decodes base58 text.</summary>
+    /// <param name="text">
+    /// Base58 text to decode. Span form of the <c>string</c>
+    /// overload, so a token embedded in a larger string can be
+    /// decoded from a slice without a substring copy.
+    /// </param>
+    /// <param name="bytes">Decoded bytes, or empty when decoding fails.</param>
+    /// <param name="cancellationToken">Checked during the conversion of a long input.</param>
+    /// <returns>
+    /// <see langword="true"/> when <paramref name="text"/> is
+    /// non-empty valid base58.
+    /// </returns>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
+    public static bool TryDecode(
+        ReadOnlySpan<char> text, out byte[] bytes,
+        CancellationToken cancellationToken = default)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         bytes = [];
         if (text.Length == 0)
@@ -107,7 +151,7 @@ public static class StateTokenBase58
             return true;
         }
 
-        var number = DecodeRange(text, zeros, text.Length - zeros, cancellationToken);
+        var number = DecodeRange(text[zeros..], cancellationToken);
         var body = number.ToByteArray(isUnsigned: true, isBigEndian: true);
         bytes = new byte[zeros + body.Length];
         body.CopyTo(bytes, zeros);
@@ -165,7 +209,7 @@ public static class StateTokenBase58
     // Writes exactly `digits` base58 characters for a number below
     // 58^digits, zero-padded with '1' on the left.
     static void EncodeFixed(
-        BigInteger number, int digits, char[] buffer, int offset,
+        BigInteger number, int digits, Span<char> buffer, int offset,
         CancellationToken cancellationToken)
     {
         if (digits <= 10)
@@ -187,20 +231,19 @@ public static class StateTokenBase58
     }
 
     static BigInteger DecodeRange(
-        string text, int start, int length, CancellationToken cancellationToken)
+        ReadOnlySpan<char> text, CancellationToken cancellationToken)
     {
-        if (length <= 10)
+        if (text.Length <= 10)
         {
             ulong value = 0;
-            for (var i = start; i < start + length; i++)
-                value = value * 58 + (ulong)AlphabetValues[text[i]];
+            foreach (var c in text)
+                value = value * 58 + (ulong)AlphabetValues[c];
             return value;
         }
         cancellationToken.ThrowIfCancellationRequested();
-        var low = ChunkDigits(length);
-        var high = DecodeRange(text, start, length - low, cancellationToken);
-        var remainder = DecodeRange(
-            text, start + length - low, low, cancellationToken);
+        var low = ChunkDigits(text.Length);
+        var high = DecodeRange(text[..^low], cancellationToken);
+        var remainder = DecodeRange(text[^low..], cancellationToken);
         return high * ChunkPower(low) + remainder;
     }
 }
