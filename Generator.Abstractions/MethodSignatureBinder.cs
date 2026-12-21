@@ -118,7 +118,7 @@ public static class MethodSignatureBinder
             unhandledParameters.Add(p);
         }
 
-        loggerExpression ??= FindLoggerInContainingType(method.ContainingType, method.IsStatic, types, out isLoggerFromParameter);
+        loggerExpression ??= FindLoggerInContainingType(method, types, out isLoggerFromParameter);
 
         return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, unhandledParameters);
     }
@@ -170,51 +170,120 @@ public static class MethodSignatureBinder
     };
 
     /// <summary>
-    /// Searches for a logger in the containing type (fields or constructor parameters).
+    /// Searches for a logger in the containing type: first fields (including base-type
+    /// fields), then primary constructor parameters. Only expressions that are actually
+    /// in scope in the target method body are returned, so generated code never
+    /// references an out-of-scope or shadowed name: regular constructor parameters are
+    /// never in scope in a method body, primary constructor parameters are in scope
+    /// only in instance members and not when declared with a ref kind, and
+    /// compiler-generated backing fields cannot be referenced by name at all.
     /// </summary>
-    /// <param name="type">The type to search in.</param>
-    /// <param name="isStatic">Whether the target method is static.</param>
+    /// <param name="method">The target method.</param>
     /// <param name="types">The known types for the compilation.</param>
     /// <param name="isFromParameter">Output: Whether the logger was found in a constructor parameter.</param>
     /// <returns>The expression to access the logger, or <c>null</c> if not found.</returns>
-    static string? FindLoggerInContainingType(ITypeSymbol? type, bool isStatic, KnownTypes types, out bool isFromParameter)
+    static string? FindLoggerInContainingType(IMethodSymbol method, KnownTypes types, out bool isFromParameter)
     {
         isFromParameter = false;
+        ITypeSymbol? type = method.ContainingType;
         var currentType = type;
+        // Names that hide a same-named field or primary constructor
+        // parameter from a bare reference in the generated method body:
+        // the method's own parameters and type parameters, plus members
+        // declared in more-derived types. Base-type member names are
+        // added as the search ascends, because they also hide a primary
+        // constructor parameter of the same name (CS9179).
         var shadowedNames = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var parameter in method.Parameters)
+        {
+            shadowedNames.Add(parameter.Name);
+        }
+        foreach (var typeParameter in method.TypeParameters)
+        {
+            shadowedNames.Add(typeParameter.Name);
+        }
+        // Primary constructor parameters are in scope in instance members
+        // and hide same-named base fields, except a bindable logger
+        // parameter itself, which is a candidate below.
+        if (!method.IsStatic && type is INamedTypeSymbol namedContainingType)
+        {
+            foreach (var constructor in namedContainingType.InstanceConstructors)
+            {
+                if (!IsPrimaryConstructor(constructor, namedContainingType)) continue;
+
+                foreach (var parameter in constructor.Parameters)
+                {
+                    if (parameter.RefKind != RefKind.None || !types.IsLogger(parameter.Type))
+                    {
+                        shadowedNames.Add(parameter.Name);
+                    }
+                }
+            }
+        }
         var isBaseType = false;
 
         while (currentType != null)
         {
-            foreach (var field in currentType.GetMembers().OfType<IFieldSymbol>())
+            var members = currentType.GetMembers();
+            var levelNames = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var member in members)
             {
-                if (isStatic && !field.IsStatic) continue;
+                if (!member.CanBeReferencedByName) continue;
 
-                // If searching in a base type, the field must be accessible (protected or public)
-                if (isBaseType && field.DeclaredAccessibility is not (Accessibility.Protected or Accessibility.ProtectedOrInternal or Accessibility.Public or Accessibility.Internal))
-                    continue;
+                // A base-type member that is not accessible from the
+                // containing type neither is bound nor hides members of
+                // further base types.
+                if (isBaseType && !IsAccessibleFromDerivedType(member, type!)) continue;
+
+                // A record logger property does not hide a same-named
+                // primary constructor parameter or base field: a bare
+                // reference resolves to the property, which is itself a
+                // logger. (The synthesized property of a record
+                // positional parameter is not implicitly declared, so it
+                // cannot be told apart from an explicit property here;
+                // both are safe for the same reason.) An instance
+                // property still hides the name from a static method,
+                // where referencing it would not compile.
+                if (currentType.IsRecord && member is IPropertySymbol property && types.IsLogger(property.Type) && (!method.IsStatic || property.IsStatic)) continue;
+
+                levelNames.Add(member.Name);
+            }
+
+            foreach (var field in members.OfType<IFieldSymbol>())
+            {
+                // Compiler-generated backing fields (for example of an
+                // ILogger auto-property or a record positional parameter)
+                // have names that are not valid references.
+                if (!field.CanBeReferencedByName) continue;
+                if (shadowedNames.Contains(field.Name)) continue;
+                if (isBaseType && !IsAccessibleFromDerivedType(field, type!)) continue;
+                if (method.IsStatic && !field.IsStatic) continue;
 
                 if (types.IsLogger(field.Type))
                 {
                     return field.Name;
                 }
-
-                if (field.CanBeReferencedByName)
-                {
-                    shadowedNames.Add(field.Name);
-                }
             }
+            shadowedNames.UnionWith(levelNames);
             currentType = currentType.BaseType;
             isBaseType = true;
         }
 
-        if (type is INamedTypeSymbol namedType)
+        // Only primary constructor parameters are in scope in instance
+        // members. A regular constructor parameter is never in scope in a
+        // method body, a primary constructor parameter cannot be used
+        // from a static member, and a ref-kind primary constructor
+        // parameter cannot be used in a method body at all (CS9108), so
+        // none of those may be bound here.
+        if (!method.IsStatic && type is INamedTypeSymbol namedType)
         {
             foreach (var constructor in namedType.InstanceConstructors)
             {
+                if (!IsPrimaryConstructor(constructor, namedType)) continue;
+
                 foreach (var parameter in constructor.Parameters)
                 {
-                    if (types.IsLogger(parameter.Type) && !shadowedNames.Contains(parameter.Name))
+                    if (parameter.RefKind == RefKind.None && types.IsLogger(parameter.Type) && !shadowedNames.Contains(parameter.Name))
                     {
                         isFromParameter = true;
                         return parameter.Name;
@@ -225,4 +294,36 @@ public static class MethodSignatureBinder
 
         return null;
     }
+
+    /// <summary>
+    /// Gets a value indicating whether a base-type member is accessible from
+    /// generated code in the derived containing type. Internal and private
+    /// protected members are accessible only from the same or a friend
+    /// assembly.
+    /// </summary>
+    static bool IsAccessibleFromDerivedType(ISymbol member, ITypeSymbol containingType) =>
+        member.DeclaredAccessibility switch
+        {
+            Accessibility.Protected or Accessibility.ProtectedOrInternal or Accessibility.Public => true,
+            Accessibility.Internal or Accessibility.ProtectedAndInternal =>
+                member.ContainingAssembly.GivesAccessTo(containingType.ContainingAssembly),
+            _ => false,
+        };
+
+    /// <summary>
+    /// Gets a value indicating whether the constructor is a primary constructor,
+    /// whose parameters are in scope throughout the type body. There is no public
+    /// symbol API for this, so it is determined from the declaring syntax
+    /// references: a primary constructor is declared by the type declaration
+    /// itself, so its syntax reference spans the whole type declaration, while a
+    /// regular constructor spans only its own declaration and an implicit
+    /// constructor has no declaring syntax. Comparing spans avoids depending on
+    /// C# syntax types, which would tie this assembly to a minimum Roslyn
+    /// version at the consumer's compiler host.
+    /// </summary>
+    static bool IsPrimaryConstructor(IMethodSymbol constructor, INamedTypeSymbol type) =>
+        constructor.Parameters.Length > 0 &&
+        constructor.DeclaringSyntaxReferences.Any(reference =>
+            type.DeclaringSyntaxReferences.Any(typeReference =>
+                reference.SyntaxTree == typeReference.SyntaxTree && reference.Span == typeReference.Span));
 }
