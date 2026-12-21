@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.1.0-alpha.2] - 2026-12-21
+
 ### Added
 
 - **Esolang.Processor.Abstractions**: Span forms of the state token codec (net10.0+), so token issuance and decoding no longer copy payloads or tokens into intermediate arrays/strings: `StateTokenFormat.Encode`/`EncodeEnvelope` take `ReadOnlySpan<byte>` payloads, `StateTokenFormat.TryDecode` and `StateTokenBase58.TryDecode` take `ReadOnlySpan<char>` tokens, `StateTokenBase58.Encode` takes `ReadOnlySpan<byte>`, `StateTokenPayloadWriter.WriteString` takes `ReadOnlySpan<char>` (encoded straight into the payload buffer) and exposes `WrittenSpan` so a token can be issued directly from the writer without the `ToArray()` copy, and `StateTokenPayloadReader` accepts a `ReadOnlyMemory<byte>` payload slice. The existing `byte[]`/`string` overloads are unchanged and remain the binding for array/string arguments and `null` literals. The token format itself is unchanged: tokens issued through the span forms are byte-identical to the existing forms, and existing tokens decode as before. Internally, base58 encoding now writes into the result string instead of a temporary `char[]`, and decompression rents its buffer from `ArrayPool<byte>` instead of allocating 80 KiB per compressed token.
@@ -143,7 +145,8 @@ This release consolidates the 4.0.0-alpha through 4.0.0-alpha.4 prereleases; see
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.1...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.2...HEAD
+[4.1.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.1...v4.1.0-alpha.2
 [4.1.0-alpha.1]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0...v4.1.0-alpha.1
 [4.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.4...v4.0.0
 [4.0.0-alpha.4]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
