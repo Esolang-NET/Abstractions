@@ -151,3 +151,4 @@ The shared base for the state tokens the per-language MCP `*_step` tools and CLI
 - [Esolang.Funge](https://github.com/Esolang-NET/Funge) — Funge-98 implementation
 - [Esolang.Brainfuck](https://github.com/Esolang-NET/Brainfuck) — Brainfuck implementation
 - [Esolang.Piet](https://github.com/Esolang-NET/Piet) — Piet implementation
+- [Esolang.Whitespace](https://github.com/Esolang-NET/Whitespace) — Whitespace implementation

@@ -88,3 +88,4 @@ End-of-input is answered per runner: the text/string runners answer a character 
 - [Esolang.Funge](https://github.com/Esolang-NET/Funge) — Funge-98 implementation
 - [Esolang.Brainfuck](https://github.com/Esolang-NET/Brainfuck) — Brainfuck implementation
 - [Esolang.Piet](https://github.com/Esolang-NET/Piet) — Piet implementation
+- [Esolang.Whitespace](https://github.com/Esolang-NET/Whitespace) — Whitespace implementation
