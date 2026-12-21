@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.1.0] - 2026-12-21
+
+This release consolidates the 4.1.0-alpha.1 and 4.1.0-alpha.2 prereleases; see those sections below for the `StateTokenLanguage.Whitespace` tag and the Span forms of the state token codec introduced since 4.0.0.
+
 ## [4.1.0-alpha.2] - 2026-12-21
 
 ### Added
@@ -145,7 +149,8 @@ This release consolidates the 4.0.0-alpha through 4.0.0-alpha.4 prereleases; see
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.2...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0...HEAD
+[4.1.0]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.2...v4.1.0
 [4.1.0-alpha.2]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.1...v4.1.0-alpha.2
 [4.1.0-alpha.1]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0...v4.1.0-alpha.1
 [4.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.4...v4.0.0
