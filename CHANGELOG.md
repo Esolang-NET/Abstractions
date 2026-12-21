@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- Documentation: added [Esolang.Whitespace](https://github.com/Esolang-NET/Whitespace) to the "See also" lists in the root README and the four package READMEs, which still listed only Funge, Brainfuck, and Piet after Whitespace joined the family in 4.1.0.
+
 ## [4.1.0] - 2026-12-21
 
 This release consolidates the 4.1.0-alpha.1 and 4.1.0-alpha.2 prereleases; see those sections below for the `StateTokenLanguage.Whitespace` tag and the Span forms of the state token codec introduced since 4.0.0.
