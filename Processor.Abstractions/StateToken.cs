@@ -162,7 +162,8 @@ public static class StateTokenFormat
         ArgumentNullException.ThrowIfNull(payload);
         cancellationToken.ThrowIfCancellationRequested();
         if (language is not (StateTokenLanguage.Brainfuck
-            or StateTokenLanguage.Piet or StateTokenLanguage.Funge))
+            or StateTokenLanguage.Piet or StateTokenLanguage.Funge
+            or StateTokenLanguage.Whitespace))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(language), language,

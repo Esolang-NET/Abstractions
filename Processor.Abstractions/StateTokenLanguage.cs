@@ -18,4 +18,7 @@ public enum StateTokenLanguage : byte
 
     /// <summary>Funge-98 (<c>Esolang.Funge.Processor</c>).</summary>
     Funge = 3,
+
+    /// <summary>Whitespace (<c>Esolang.Whitespace.Processor</c>).</summary>
+    Whitespace = 4,
 }

@@ -64,6 +64,7 @@ public class StateTokenTests
         var brainfuck = (byte)StateTokenLanguage.Brainfuck;
         var piet = (byte)StateTokenLanguage.Piet;
         var funge = (byte)StateTokenLanguage.Funge;
+        var whitespace = (byte)StateTokenLanguage.Whitespace;
         var version = StateTokenFormat.CurrentVersion;
         var maxToken = StateTokenFormat.MaxTokenLength;
         var maxPayload = StateTokenFormat.MaxPayloadLength;
@@ -71,6 +72,7 @@ public class StateTokenTests
         await Assert.That(brainfuck).IsEqualTo((byte)1);
         await Assert.That(piet).IsEqualTo((byte)2);
         await Assert.That(funge).IsEqualTo((byte)3);
+        await Assert.That(whitespace).IsEqualTo((byte)4);
         await Assert.That(version).IsEqualTo((byte)1);
         await Assert.That(maxToken).IsEqualTo(1_000_000);
         await Assert.That(maxPayload).IsEqualTo(16 * 1024 * 1024);
@@ -123,6 +125,21 @@ public class StateTokenTests
         await Assert.That(embedded).IsEqualTo(sourceEmbedded);
         await Assert.That(actual).IsEqualTo(StateTokenLanguage.Funge);
         await Assert.That(decoded.Length).IsEqualTo(length);
+    }
+
+    [Test]
+    public async Task EncodeDecode_WhitespaceRoundTrips()
+    {
+        var token = StateTokenFormat.Encode(
+            StateTokenLanguage.Whitespace, sourceEmbedded: true, [4, 5, 6]);
+        var ok = StateTokenFormat.TryDecode(
+            token, StateTokenLanguage.Whitespace,
+            out var payload, out var sourceEmbedded, out var actual, out var error);
+        await Assert.That(ok).IsTrue();
+        await Assert.That(error).IsEqualTo(StateTokenError.None);
+        await Assert.That(sourceEmbedded).IsTrue();
+        await Assert.That(actual).IsEqualTo(StateTokenLanguage.Whitespace);
+        await Assert.That(payload).IsEquivalentTo(new byte[] { 4, 5, 6 });
     }
 
     [Test]
