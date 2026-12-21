@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.1.0-alpha.1] - 2026-12-21
+
+### Added
+
+- **Esolang.Processor.Abstractions**: Added `StateTokenLanguage.Whitespace = 4` and allowed it in `StateTokenFormat.EncodeEnvelope`, so the upcoming Whitespace implementation can issue state tokens with its own language tag. Existing tags (Brainfuck = 1, Piet = 2, Funge = 3) and tokens are unaffected, and the existing language packages do not need to follow this prerelease; the family aligns again at 4.1.0.
+
 ## [4.0.0] - 2026-12-18
 
 This release consolidates the 4.0.0-alpha through 4.0.0-alpha.4 prereleases; see those sections below for the step event, `emitStepEvents` breaking change, and shared state token base introduced since 3.0.0.
@@ -133,7 +139,8 @@ This release consolidates the 4.0.0-alpha through 4.0.0-alpha.4 prereleases; see
 - Both text and pipe processors return exit codes (`int`) from execution.
 - Support for optional `CancellationToken` on all execution methods.
 
-[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/Esolang-NET/Abstractions/compare/v4.1.0-alpha.1...HEAD
+[4.1.0-alpha.1]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0...v4.1.0-alpha.1
 [4.0.0]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.4...v4.0.0
 [4.0.0-alpha.4]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.3...v4.0.0-alpha.4
 [4.0.0-alpha.3]: https://github.com/Esolang-NET/Abstractions/compare/v4.0.0-alpha.2...v4.0.0-alpha.3

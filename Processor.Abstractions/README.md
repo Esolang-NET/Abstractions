@@ -132,7 +132,7 @@ The shared base for the state tokens the per-language MCP `*_step` tools and CLI
 
 | Type | Purpose |
 | --- | --- |
-| `StateTokenLanguage` | Language tag stored in the envelope (Brainfuck = 1, Piet = 2, Funge = 3); available on every target framework |
+| `StateTokenLanguage` | Language tag stored in the envelope (Brainfuck = 1, Piet = 2, Funge = 3, Whitespace = 4); available on every target framework |
 | `StateTokenFormat` | Envelope encode/decode: magic, version, language tag, compression/source flags, smallest-of none/Deflate/Brotli payload, CRC32, base58 (net10.0+) |
 | `StateTokenBase58` | Bitcoin-alphabet base58 encoding (net10.0+) |
 | `StateTokenPayloadWriter` / `StateTokenPayloadReader` | Payload primitives: LEB128 varint, zigzag, length-prefixed UTF-8 string / bytes (net10.0+) |

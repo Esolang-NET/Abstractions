@@ -8,7 +8,7 @@ Unified abstractions and interfaces for the Esolang.NET ecosystem.
 
 ## Overview
 
-This repository provides common abstractions used across multiple esolang interpreter and code generator projects such as Funge-98, Brainfuck, and Piet. It defines a unified model for execution, I/O processing, and source generation, plus (on net10.0 and later) the shared state token envelope the per-language MCP `*_step` tools and CLIs use to resume execution incrementally.
+This repository provides common abstractions used across multiple esolang interpreter and code generator projects such as Funge-98, Brainfuck, Piet, and Whitespace. It defines a unified model for execution, I/O processing, and source generation, plus (on net10.0 and later) the shared state token envelope the per-language MCP `*_step` tools and CLIs use to resume execution incrementally.
 
 ## Choose Package
 
