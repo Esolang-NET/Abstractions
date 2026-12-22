@@ -185,6 +185,10 @@ public static class MethodSignatureBinder
     static string? FindLoggerInContainingType(IMethodSymbol method, KnownTypes types, out bool isFromParameter)
     {
         isFromParameter = false;
+        // A default KnownTypes carries no compilation (and no resolved
+        // logger types, so nothing could be bound anyway).
+        if (types.SourceCompilation is not { } compilation) return null;
+
         ITypeSymbol? type = method.ContainingType;
         var currentType = type;
         // Names that hide a same-named field or primary constructor
@@ -201,6 +205,17 @@ public static class MethodSignatureBinder
         foreach (var typeParameter in method.TypeParameters)
         {
             shadowedNames.Add(typeParameter.Name);
+        }
+        // The containing type's own type parameters also hide a same-named
+        // base field: a bare reference resolves to the type (CS0119).
+        // GetMembers does not return type parameters, so they are added
+        // explicitly here.
+        if (type is INamedTypeSymbol containingNamedType)
+        {
+            foreach (var typeParameter in containingNamedType.TypeParameters)
+            {
+                shadowedNames.Add(typeParameter.Name);
+            }
         }
         // Primary constructor parameters are in scope in instance members
         // and hide same-named base fields, except a bindable logger
@@ -233,7 +248,7 @@ public static class MethodSignatureBinder
                 // A base-type member that is not accessible from the
                 // containing type neither is bound nor hides members of
                 // further base types.
-                if (isBaseType && !IsAccessibleFromDerivedType(member, type!, types)) continue;
+                if (isBaseType && !IsAccessibleFromDerivedType(member, type!, compilation)) continue;
 
                 // A record logger property does not hide a same-named
                 // primary constructor parameter or base field: a bare
@@ -243,8 +258,11 @@ public static class MethodSignatureBinder
                 // cannot be told apart from an explicit property here;
                 // both are safe for the same reason.) An instance
                 // property still hides the name from a static method,
-                // where referencing it would not compile.
-                if (currentType.IsRecord && member is IPropertySymbol property && types.IsLogger(property.Type) && (!method.IsStatic || property.IsStatic)) continue;
+                // where referencing it would not compile, and so does a
+                // write-only property or one whose getter is not
+                // accessible from the containing type (CS0154/CS0271).
+                if (currentType.IsRecord && member is IPropertySymbol property && types.IsLogger(property.Type) && (!method.IsStatic || property.IsStatic)
+                    && property.GetMethod is { } getter && (!isBaseType || IsAccessibleFromDerivedType(getter, type!, compilation))) continue;
 
                 levelNames.Add(member.Name);
             }
@@ -256,7 +274,7 @@ public static class MethodSignatureBinder
                 // have names that are not valid references.
                 if (!field.CanBeReferencedByName) continue;
                 if (shadowedNames.Contains(field.Name)) continue;
-                if (isBaseType && !IsAccessibleFromDerivedType(field, type!, types)) continue;
+                if (isBaseType && !IsAccessibleFromDerivedType(field, type!, compilation)) continue;
                 if (method.IsStatic && !field.IsStatic) continue;
 
                 if (types.IsLogger(field.Type))
@@ -298,23 +316,13 @@ public static class MethodSignatureBinder
     /// <summary>
     /// Gets a value indicating whether a base-type member is accessible from
     /// generated code in the derived containing type. This is delegated to
-    /// <c>Compilation.IsSymbolAccessibleWithin</c>
-    /// so that, for example, a private member of a base type is recognized
-    /// as accessible when the containing type is nested inside that base
-    /// type. A default <see cref="KnownTypes"/> carries no compilation; in
-    /// that case accessibility is approximated from the declared
-    /// accessibility alone, which misses such private members.
+    /// <c>Compilation.IsSymbolAccessibleWithin</c> so that, for example, a
+    /// private member of a base type is recognized as accessible when the
+    /// containing type is nested inside that base type, which the declared
+    /// accessibility alone cannot express.
     /// </summary>
-    static bool IsAccessibleFromDerivedType(ISymbol member, ITypeSymbol containingType, KnownTypes types) =>
-        types.SourceCompilation is { } compilation
-            ? compilation.IsSymbolAccessibleWithin(member, containingType)
-            : member.DeclaredAccessibility switch
-            {
-                Accessibility.Protected or Accessibility.ProtectedOrInternal or Accessibility.Public => true,
-                Accessibility.Internal or Accessibility.ProtectedAndInternal =>
-                    member.ContainingAssembly.GivesAccessTo(containingType.ContainingAssembly),
-                _ => false,
-            };
+    static bool IsAccessibleFromDerivedType(ISymbol member, ITypeSymbol containingType, Compilation compilation) =>
+        compilation.IsSymbolAccessibleWithin(member, containingType);
 
     /// <summary>
     /// Escapes an identifier for embedding in generated code: a symbol
