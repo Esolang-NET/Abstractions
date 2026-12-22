@@ -219,7 +219,11 @@ public static class MethodSignatureBinder
         }
         // Primary constructor parameters are in scope in instance members
         // and hide same-named base fields, except a bindable logger
-        // parameter itself, which is a candidate below.
+        // parameter itself, which is a candidate below. They do not hide
+        // the containing type's own fields: an own member hides the
+        // parameter, so these names only shadow at base-type levels and
+        // are kept in a separate set.
+        var primaryConstructorShadowNames = new HashSet<string>(StringComparer.Ordinal);
         if (!method.IsStatic && type is INamedTypeSymbol namedContainingType)
         {
             foreach (var constructor in namedContainingType.InstanceConstructors)
@@ -230,7 +234,7 @@ public static class MethodSignatureBinder
                 {
                     if (parameter.RefKind != RefKind.None || !types.IsLogger(parameter.Type))
                     {
-                        shadowedNames.Add(parameter.Name);
+                        primaryConstructorShadowNames.Add(parameter.Name);
                     }
                 }
             }
@@ -262,7 +266,7 @@ public static class MethodSignatureBinder
                 // write-only property or one whose getter is not
                 // accessible from the containing type (CS0154/CS0271).
                 if (currentType.IsRecord && member is IPropertySymbol property && types.IsLogger(property.Type) && (!method.IsStatic || property.IsStatic)
-                    && property.GetMethod is { } getter && (!isBaseType || IsAccessibleFromDerivedType(getter, type!, compilation))) continue;
+                    && GetEffectiveGetter(property) is { } getter && IsAccessibleFromDerivedType(getter, type!, compilation)) continue;
 
                 levelNames.Add(member.Name);
             }
@@ -274,6 +278,7 @@ public static class MethodSignatureBinder
                 // have names that are not valid references.
                 if (!field.CanBeReferencedByName) continue;
                 if (shadowedNames.Contains(field.Name)) continue;
+                if (isBaseType && primaryConstructorShadowNames.Contains(field.Name)) continue;
                 if (isBaseType && !IsAccessibleFromDerivedType(field, type!, compilation)) continue;
                 if (method.IsStatic && !field.IsStatic) continue;
 
@@ -310,6 +315,21 @@ public static class MethodSignatureBinder
             }
         }
 
+        return null;
+    }
+
+    /// <summary>
+    /// Gets the getter that a bare reference to the property would use,
+    /// following overrides: an override that declares only a setter
+    /// inherits the base getter, which <see cref="IPropertySymbol.GetMethod"/>
+    /// does not report.
+    /// </summary>
+    static IMethodSymbol? GetEffectiveGetter(IPropertySymbol property)
+    {
+        for (var current = property; current != null; current = current.OverriddenProperty)
+        {
+            if (current.GetMethod is { } getter) return getter;
+        }
         return null;
     }
 
