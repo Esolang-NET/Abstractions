@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Esolang.Generator.Abstractions**: `MethodSignatureBinder` now escapes keyword names in every expression it returns. A logger field declared as `ILogger @event;` (or a keyword-named input/output/cancellation-token/logger parameter, or primary constructor logger parameter) was previously bound by its bare symbol name (`event`), which does not compile when embedded in generated code; the binder now returns `@event`. `await` is escaped as well, because a bare reference does not compile inside an async method body; other contextual keywords (such as `record`) are valid bare identifiers and are returned unchanged. Note that `MethodSignatureBinding.CancellationTokenName` is now the escaped form, so for a keyword-named parameter it no longer equals the parameter symbol's `Name` — consumers comparing it against parameter names must account for that when they move to this version. Logger auto-detection accessibility is now decided by `Compilation.IsSymbolAccessibleWithin` (the compilation is kept inside `KnownTypes`; no public API change), so a `private` logger field of a base type is now detected when the containing type is nested inside that base type, and a private member of a middle class that is accessible from a nested derived class now correctly hides a same-named grand-base logger field instead of letting generated code reference the wrong member. All four language generators pick this up when they move to this version.
+
 ## [4.1.1] - 2026-12-21
 
 ### Fixed

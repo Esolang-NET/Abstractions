@@ -46,6 +46,14 @@ public readonly struct KnownTypes(Compilation compilation)
     /// <summary>The <c>Microsoft.Extensions.Logging.ILogger{T}</c> type symbol.</summary>
     public readonly INamedTypeSymbol? ILoggerT = compilation.GetBestTypeByMetadataName("Microsoft.Extensions.Logging.ILogger`1");
 
+    /// <summary>
+    /// The compilation the type symbols were resolved from, kept so the
+    /// binder can ask it accessibility questions
+    /// (<c>Compilation.IsSymbolAccessibleWithin</c>).
+    /// <see langword="null"/> only for a default <see cref="KnownTypes"/>.
+    /// </summary>
+    internal readonly Compilation? SourceCompilation = compilation;
+
     static bool EqualsDefinition(ITypeSymbol? type, ISymbol? symbol) =>
         type != null && symbol != null && SymbolEqualityComparer.Default.Equals(type.OriginalDefinition, symbol);
 

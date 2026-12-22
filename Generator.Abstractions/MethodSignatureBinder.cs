@@ -46,7 +46,7 @@ public static class MethodSignatureBinder
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateInput(p, inputKind, p.Locations.FirstOrDefault()));
 
                 inputKind = MethodInputKind.String;
-                inputExpr = p.Name;
+                inputExpr = EscapeIdentifier(p.Name);
                 continue;
             }
 
@@ -56,7 +56,7 @@ public static class MethodSignatureBinder
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateInput(p, inputKind, p.Locations.FirstOrDefault()));
 
                 inputKind = MethodInputKind.TextReader;
-                inputExpr = p.Name;
+                inputExpr = EscapeIdentifier(p.Name);
                 continue;
             }
 
@@ -66,7 +66,7 @@ public static class MethodSignatureBinder
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateInput(p, inputKind, p.Locations.FirstOrDefault()));
 
                 inputKind = MethodInputKind.PipeReader;
-                inputExpr = p.Name;
+                inputExpr = EscapeIdentifier(p.Name);
                 continue;
             }
 
@@ -79,7 +79,7 @@ public static class MethodSignatureBinder
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateOutput(p, outputKind, p.Locations.FirstOrDefault()));
 
                 outputKind = MethodOutputKind.TextWriter;
-                outputExpr = p.Name;
+                outputExpr = EscapeIdentifier(p.Name);
                 continue;
             }
 
@@ -92,7 +92,7 @@ public static class MethodSignatureBinder
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateOutput(p, outputKind, p.Locations.FirstOrDefault()));
 
                 outputKind = MethodOutputKind.PipeWriter;
-                outputExpr = p.Name;
+                outputExpr = EscapeIdentifier(p.Name);
                 continue;
             }
 
@@ -101,7 +101,7 @@ public static class MethodSignatureBinder
                 if (cancellationTokenName != null)
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateCancellationToken(p, p.Locations.FirstOrDefault()));
 
-                cancellationTokenName = p.Name;
+                cancellationTokenName = EscapeIdentifier(p.Name);
                 continue;
             }
 
@@ -110,7 +110,7 @@ public static class MethodSignatureBinder
                 if (loggerExpression != null)
                     return new MethodSignatureBinding(returnKind, inputKind, outputKind, inputExpr, outputExpr, cancellationTokenName, loggerExpression, isLoggerFromParameter, method.Parameters, new DuplicateLogger(p, p.Locations.FirstOrDefault()));
 
-                loggerExpression = p.Name;
+                loggerExpression = EscapeIdentifier(p.Name);
                 isLoggerFromParameter = true;
                 continue;
             }
@@ -233,7 +233,7 @@ public static class MethodSignatureBinder
                 // A base-type member that is not accessible from the
                 // containing type neither is bound nor hides members of
                 // further base types.
-                if (isBaseType && !IsAccessibleFromDerivedType(member, type!)) continue;
+                if (isBaseType && !IsAccessibleFromDerivedType(member, type!, types)) continue;
 
                 // A record logger property does not hide a same-named
                 // primary constructor parameter or base field: a bare
@@ -256,12 +256,12 @@ public static class MethodSignatureBinder
                 // have names that are not valid references.
                 if (!field.CanBeReferencedByName) continue;
                 if (shadowedNames.Contains(field.Name)) continue;
-                if (isBaseType && !IsAccessibleFromDerivedType(field, type!)) continue;
+                if (isBaseType && !IsAccessibleFromDerivedType(field, type!, types)) continue;
                 if (method.IsStatic && !field.IsStatic) continue;
 
                 if (types.IsLogger(field.Type))
                 {
-                    return field.Name;
+                    return EscapeIdentifier(field.Name);
                 }
             }
             shadowedNames.UnionWith(levelNames);
@@ -286,7 +286,7 @@ public static class MethodSignatureBinder
                     if (parameter.RefKind == RefKind.None && types.IsLogger(parameter.Type) && !shadowedNames.Contains(parameter.Name))
                     {
                         isFromParameter = true;
-                        return parameter.Name;
+                        return EscapeIdentifier(parameter.Name);
                     }
                 }
             }
@@ -297,18 +297,57 @@ public static class MethodSignatureBinder
 
     /// <summary>
     /// Gets a value indicating whether a base-type member is accessible from
-    /// generated code in the derived containing type. Internal and private
-    /// protected members are accessible only from the same or a friend
-    /// assembly.
+    /// generated code in the derived containing type. This is delegated to
+    /// <c>Compilation.IsSymbolAccessibleWithin</c>
+    /// so that, for example, a private member of a base type is recognized
+    /// as accessible when the containing type is nested inside that base
+    /// type. A default <see cref="KnownTypes"/> carries no compilation; in
+    /// that case accessibility is approximated from the declared
+    /// accessibility alone, which misses such private members.
     /// </summary>
-    static bool IsAccessibleFromDerivedType(ISymbol member, ITypeSymbol containingType) =>
-        member.DeclaredAccessibility switch
-        {
-            Accessibility.Protected or Accessibility.ProtectedOrInternal or Accessibility.Public => true,
-            Accessibility.Internal or Accessibility.ProtectedAndInternal =>
-                member.ContainingAssembly.GivesAccessTo(containingType.ContainingAssembly),
-            _ => false,
-        };
+    static bool IsAccessibleFromDerivedType(ISymbol member, ITypeSymbol containingType, KnownTypes types) =>
+        types.SourceCompilation is { } compilation
+            ? compilation.IsSymbolAccessibleWithin(member, containingType)
+            : member.DeclaredAccessibility switch
+            {
+                Accessibility.Protected or Accessibility.ProtectedOrInternal or Accessibility.Public => true,
+                Accessibility.Internal or Accessibility.ProtectedAndInternal =>
+                    member.ContainingAssembly.GivesAccessTo(containingType.ContainingAssembly),
+                _ => false,
+            };
+
+    /// <summary>
+    /// Escapes an identifier for embedding in generated code: a symbol
+    /// declared as <c>@event</c> has the name <c>event</c>, which does not
+    /// compile as a bare reference. Reserved keywords are escaped, and so
+    /// is <c>await</c>, whose bare reference does not compile inside an
+    /// async method body. Other contextual keywords are valid bare
+    /// identifiers in expression position and are returned unchanged. The
+    /// keyword list is spelled out instead of using
+    /// <c>Microsoft.CodeAnalysis.CSharp.SyntaxFacts</c> so that this
+    /// assembly does not depend on C# syntax types at the consumer's
+    /// compiler host.
+    /// </summary>
+    static string EscapeIdentifier(string name) =>
+        Keywords.Contains(name) ? "@" + name : name;
+
+    static readonly HashSet<string> Keywords =
+    [
+        with(StringComparer.Ordinal),
+        "__arglist", "__makeref", "__reftype", "__refvalue",
+        "abstract", "as", "await", "base", "bool", "break", "byte", "case",
+        "catch", "char", "checked", "class", "const", "continue", "decimal",
+        "default", "delegate", "do", "double", "else", "enum", "event",
+        "explicit", "extern", "false", "finally", "fixed", "float", "for",
+        "foreach", "goto", "if", "implicit", "in", "int", "interface",
+        "internal", "is", "lock", "long", "namespace", "new", "null",
+        "object", "operator", "out", "override", "params", "private",
+        "protected", "public", "readonly", "ref", "return", "sbyte",
+        "sealed", "short", "sizeof", "stackalloc", "static", "string",
+        "struct", "switch", "this", "throw", "true", "try", "typeof",
+        "uint", "ulong", "unchecked", "unsafe", "ushort", "using",
+        "virtual", "void", "volatile", "while",
+    ];
 
     /// <summary>
     /// Gets a value indicating whether the constructor is a primary constructor,

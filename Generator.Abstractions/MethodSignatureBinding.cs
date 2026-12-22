@@ -11,10 +11,10 @@ namespace Esolang.Generator;
 /// <param name="ReturnKind">The return kind of the method.</param>
 /// <param name="InputKind">The input kind of the method.</param>
 /// <param name="OutputKind">The output kind of the method.</param>
-/// <param name="InputExpression">The expression to access the input (e.g., parameter name).</param>
-/// <param name="OutputExpression">The expression to access the output (e.g., parameter name).</param>
-/// <param name="CancellationTokenName">The name of the cancellation token parameter, if any.</param>
-/// <param name="LoggerExpression">The expression to access the logger (e.g., "loggerParam", "this._logger").</param>
+/// <param name="InputExpression">The expression to access the input (the parameter name, escaped with <c>@</c> when it is a keyword).</param>
+/// <param name="OutputExpression">The expression to access the output (the parameter name, escaped with <c>@</c> when it is a keyword).</param>
+/// <param name="CancellationTokenName">The name of the cancellation token parameter, if any, escaped with <c>@</c> when it is a keyword so it can be embedded in generated code as an expression; for a keyword-named parameter it therefore differs from the parameter symbol's <c>Name</c>.</param>
+/// <param name="LoggerExpression">The expression to access the logger (a parameter, field, or primary constructor parameter name, escaped with <c>@</c> when it is a keyword).</param>
 /// <param name="IsLoggerFromParameter">Whether the logger is obtained from a method parameter.</param>
 /// <param name="UnhandledParameters">Parameters that were not handled by the common binding logic.</param>
 /// <param name="Error">The diagnostic error if the binding failed.</param>
