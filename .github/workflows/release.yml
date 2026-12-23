@@ -16,6 +16,7 @@ permissions:
   packages: write
   id-token: write
   attestations: write
+  artifact-metadata: write
 
 env:
   DOTNET_VERSION: '11.0.x'
@@ -91,6 +92,59 @@ jobs:
               --source https://api.nuget.org/v3/index.json \
               --group "abstractions-${tag}"
           done
+      # Artifact metadata is supplementary information: a registration
+      # failure must not block the release (reaching NuGet staging is
+      # the main path), so this step is continue-on-error and failures
+      # surface in the log instead.
+      - name: Register artifact metadata storage records
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          failures=0
+          for pkg in artifacts/nuget/*.nupkg; do
+            case "$pkg" in
+              *.snupkg)
+                continue
+                ;;
+            esac
+            # Package IDs contain dots, so the version is the trailing
+            # numeric (SemVer) part of the file name.
+            filename="$(basename "$pkg" .nupkg)"
+            if [[ "$filename" =~ ^(.+)\.([0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?)$ ]]; then
+              package_id="${BASH_REMATCH[1]}"
+              version="${BASH_REMATCH[2]}"
+            else
+              echo "::warning::Could not parse package ID/version from ${pkg}; skipping storage record."
+              failures=$((failures + 1))
+              continue
+            fi
+            digest="sha256:$(sha256sum "$pkg" | cut -d' ' -f1)"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::warning::Could not compute sha256 digest for ${pkg}; skipping storage record."
+              failures=$((failures + 1))
+              continue
+            fi
+            echo "Registering storage record for ${package_id} ${version} (${digest})"
+            if ! gh api --method POST "orgs/${{ github.repository_owner }}/artifacts/metadata/storage-record" \
+              -f name="$package_id" \
+              -f digest="$digest" \
+              -f registry_url="https://www.nuget.org/" \
+              -f version="$version" \
+              -f artifact_url="https://www.nuget.org/packages/${package_id}/${version}" \
+              -f status="active" \
+              -f github_repository="${{ github.event.repository.name }}"; then
+              echo "::warning::Failed to register storage record for ${package_id} ${version}"
+              failures=$((failures + 1))
+            fi
+          done
+          if [ "$failures" -ne 0 ]; then
+            echo "::error::${failures} storage record registration(s) failed"
+            exit 1
+          fi
       - name: Publish to GitHub Packages
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
