@@ -129,8 +129,12 @@ jobs:
               continue
             fi
             echo "Registering storage record for ${package_id} ${version} (${digest})"
+            # repository is the repository name within the registry;
+            # for NuGet that is the package ID. Without it the linked
+            # artifacts page shows "Artifact repository: None detected".
             if ! gh api --method POST "orgs/${{ github.repository_owner }}/artifacts/metadata/storage-record" \
               -f name="$package_id" \
+              -f repository="$package_id" \
               -f digest="$digest" \
               -f registry_url="https://www.nuget.org/" \
               -f version="$version" \
