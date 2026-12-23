@@ -67,6 +67,20 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
+          # No packages.lock.json in this repo, so hash the files that
+          # carry the package version pins instead: the root
+          # Directory.Build.props/.targets (listed explicitly) plus
+          # every project/props/targets file and the SDK pin. Any pin
+          # bump changes the hash, so a stale global-packages folder
+          # is never restored after versions move.
+          cache: true
+          cache-dependency-path: |
+            Directory.Build.props
+            Directory.Build.targets
+            **/*.csproj
+            **/*.props
+            **/*.targets
+            global.json
 
       - name: Restore
         run: dotnet restore
@@ -112,6 +126,20 @@ jobs:
           dotnet-version: |
             10.0.x
             11.0.x
+          # No packages.lock.json in this repo, so hash the files that
+          # carry the package version pins instead: the root
+          # Directory.Build.props/.targets (listed explicitly) plus
+          # every project/props/targets file and the SDK pin. Any pin
+          # bump changes the hash, so a stale global-packages folder
+          # is never restored after versions move.
+          cache: true
+          cache-dependency-path: |
+            Directory.Build.props
+            Directory.Build.targets
+            **/*.csproj
+            **/*.props
+            **/*.targets
+            global.json
 
       # Coverage is measured in Debug (implicit configuration) on
       # net11.0 and merged as a union over all test projects, because
