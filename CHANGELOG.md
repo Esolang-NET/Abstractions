@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## [Unreleased]
 
+## [4.3.0] - 2026-12-25
+
+No functional changes since 4.2.0. This release exists only to align the Abstractions package versions with the 4.3.0 releases of the four language packages (Brainfuck, Piet, Funge, Whitespace), so the family keeps a single version number. `AssemblyVersion` and `FileVersion` remain 4.0.0.0.
+
 ## [4.2.0] - 2026-12-23
 
 No functional changes since 4.1.2. This release exists only to align the Abstractions package versions with the 4.2.0 releases of the four language packages (Brainfuck, Piet, Funge, Whitespace), so the family keeps a single version number. `AssemblyVersion` and `FileVersion` remain 4.0.0.0, as in 4.1.x.
